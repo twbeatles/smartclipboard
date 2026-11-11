@@ -1,16 +1,10 @@
 ﻿from __future__ import annotations
 
 import datetime
-import os
 import sqlite3
 
-from smartclipboard_core.file_paths import (
-    file_content_from_paths,
-    file_paths_from_content,
-    file_signature_from_paths,
-)
 
-from ..shared import CLEANUP_INTERVAL, DEFAULT_MAX_HISTORY, FILTER_TAG_MAP, history_order_by, logger
+from ..shared import FILTER_TAG_MAP, history_order_by, logger
 from ..typing_helpers import DBRuntimeMixin
 
 
@@ -43,7 +37,7 @@ class HistoryQueryMixin(DBRuntimeMixin):
                 sql += f" {history_order_by()}"
                 cursor.execute(sql, params)
                 return cursor.fetchall()
-            except sqlite3.Error as e:
+            except sqlite3.Error:
                 logger.exception("DB Get Error")
                 return []
 

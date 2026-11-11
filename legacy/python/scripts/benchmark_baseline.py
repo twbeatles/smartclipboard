@@ -49,7 +49,7 @@ def benchmark_db_operations() -> dict[str, float | list[float]]:
     list_times: list[float] = []
     for _ in range(10):
         t0 = time.perf_counter()
-        items = db.get_items()
+        db.get_items()
         list_times.append((time.perf_counter() - t0) * 1000.0)  # ms
 
     # 3. FTS search latency (10 runs for English and Korean)

@@ -14,7 +14,7 @@ from .db_parts import (
     TagsCollectionsMixin,
     VaultTrashMixin,
 )
-from .db_parts.shared import APP_DIR, get_app_directory
+from .db_parts.shared import APP_DIR
 
 
 DB_FILE = os.path.join(APP_DIR, "clipboard_history_v6.db")

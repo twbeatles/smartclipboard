@@ -1428,7 +1428,7 @@ class CoreDatabaseSearchTests(unittest.TestCase):
         self.tmpdir.cleanup()
 
     def test_search_items_hits_tags_note_url_title(self):
-        base_id = self.db.add_item("base-content", None, "TEXT")
+        self.db.add_item("base-content", None, "TEXT")
         tags_only_id = self.db.add_item("tags-content", None, "TEXT")
         note_only_id = self.db.add_item("note-content", None, "TEXT")
         url_only_id = self.db.add_item("url-content", None, "LINK")

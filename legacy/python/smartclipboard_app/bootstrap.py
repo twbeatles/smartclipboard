@@ -40,8 +40,6 @@ def run(argv: list[str] | None = None) -> int:
 
     if "--smoke" in argv:
         from smartclipboard_core.config import Config
-        from smartclipboard_core.database import ClipboardDB
-        from smartclipboard_core.actions import ClipboardActionManager
 
         logger.info("Running SmartClipboard smoke check (version=%s)...", Config.VERSION)
         assert Config.VERSION

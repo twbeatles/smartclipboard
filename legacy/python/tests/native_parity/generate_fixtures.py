@@ -8,8 +8,6 @@ metadata, collections, snippets, copy rules, actions, trash, and settings.
 from __future__ import annotations
 
 import base64
-import os
-import sqlite3
 import sys
 from pathlib import Path
 
@@ -19,7 +17,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from smartclipboard_core.database import ClipboardDB
-from smartclipboard_core.file_paths import file_content_from_paths, file_signature_from_paths
+from smartclipboard_core.file_paths import file_content_from_paths
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 SYNTHETIC_DB_PATH = FIXTURES_DIR / "synthetic_test_v6.db"
@@ -48,7 +46,7 @@ def build_synthetic_db(target_path: Path = SYNTHETIC_DB_PATH) -> Path:
 
     # 1. Add Collections
     col1 = db.add_collection("업무", icon="💼", color="#3b82f6")
-    col2 = db.add_collection("개인", icon="🏠", color="#10b981")
+    db.add_collection("개인", icon="🏠", color="#10b981")
     col3 = db.add_collection("프로젝트", icon="🚀", color="#8b5cf6")
 
     # 2. Add History Items

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import datetime
-import os
 import sqlite3
 from typing import Any, cast
 
@@ -11,7 +10,7 @@ from smartclipboard_core.file_paths import (
     file_signature_from_paths,
 )
 
-from ..shared import CLEANUP_INTERVAL, DEFAULT_MAX_HISTORY, FILTER_TAG_MAP, history_order_by, logger
+from ..shared import CLEANUP_INTERVAL, logger
 from ..typing_helpers import DBRuntimeMixin
 
 
@@ -118,7 +117,7 @@ class HistoryWriteMixin(DBRuntimeMixin):
                         self.add_count = 0
                     logger.debug(f"항목 추가: {type_tag} (id={item_id})")
                 return item_id
-            except sqlite3.Error as e:
+            except sqlite3.Error:
                 logger.exception("DB Add Error")
                 self.conn.rollback()
                 return False

@@ -5,10 +5,7 @@ import unittest
 from urllib.parse import quote
 
 from smartclipboard_core.action_palette import (
-    ActionContext,
     ActionExecutor,
-    ActionRegistry,
-    ActionResult,
     build_context,
     create_default_registry,
 )

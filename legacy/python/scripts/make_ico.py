@@ -1,5 +1,4 @@
 import sys
-from typing import List
 from PIL import Image
 
 def main():

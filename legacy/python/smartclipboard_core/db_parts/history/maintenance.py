@@ -4,13 +4,8 @@ import datetime
 import os
 import sqlite3
 
-from smartclipboard_core.file_paths import (
-    file_content_from_paths,
-    file_paths_from_content,
-    file_signature_from_paths,
-)
 
-from ..shared import CLEANUP_INTERVAL, DEFAULT_MAX_HISTORY, FILTER_TAG_MAP, history_order_by, logger
+from ..shared import DEFAULT_MAX_HISTORY, logger
 from ..typing_helpers import DBRuntimeMixin
 
 

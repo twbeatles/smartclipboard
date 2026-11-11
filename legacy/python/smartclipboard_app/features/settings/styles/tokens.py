@@ -87,9 +87,7 @@ def derive_tokens(theme: dict[str, Any], glass: dict[str, Any]) -> dict[str, str
     """
 
     dark = _is_dark(theme)
-    text = str(theme.get("text", "#ffffff"))
     surface = str(theme.get("surface", "#1a1a24"))
-    surface_variant = str(theme.get("surface_variant", surface))
     primary = str(theme.get("primary", "#6366f1"))
     border = str(theme.get("border", "#334155"))
     glass_bg = str(glass.get("glass_bg", with_alpha(surface, 0.85)))

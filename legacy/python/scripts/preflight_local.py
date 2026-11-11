@@ -126,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     if optional_dep_code != 0:
         return optional_dep_code
 
-    print(f">>> runtime python")
+    print(">>> runtime python")
     print(f"python: {sys.version.split()[0]}")
     print(f"executable: {sys.executable}")
 
