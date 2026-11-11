@@ -64,7 +64,7 @@ def mix(color: str, other: str, weight: float) -> str:
     weight = max(0.0, min(1.0, weight))
     mixed = tuple(
         int(round(_clamp(b * (1.0 - weight) + t * weight)))
-        for b, t in zip(base, target)
+        for b, t in zip(base, target, strict=True)
     )
     return "#{:02x}{:02x}{:02x}".format(*mixed)
 

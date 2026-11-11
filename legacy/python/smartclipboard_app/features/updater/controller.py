@@ -84,7 +84,7 @@ class UpdaterController(QObject):
         error = str(payload.get("error") or "")
         if status == "success":
             if self.window and hasattr(self.window, "statusBar"):
-                status_bar = getattr(self.window, "statusBar")()
+                status_bar = getattr(self.window, "statusBar")()  # noqa: B009 - window is Any duck-typed; direct access breaks statusBar-less windows
                 if status_bar:
                     status_bar.showMessage("✅ 업데이트가 완료되었습니다.", 4000)
             return
@@ -129,7 +129,7 @@ class UpdaterController(QObject):
             return
 
         if interactive and self.window and hasattr(self.window, "statusBar"):
-            status_bar = getattr(self.window, "statusBar")()
+            status_bar = getattr(self.window, "statusBar")()  # noqa: B009 - window is Any duck-typed; direct access breaks statusBar-less windows
             if status_bar:
                 status_bar.showMessage("🔄 업데이트 확인 중...", 3000)
 
@@ -205,7 +205,7 @@ class UpdaterController(QObject):
     def _start_download(self, manifest: ReleaseManifest, interactive: bool) -> None:
         self._is_downloading = True
         if self.window and hasattr(self.window, "statusBar"):
-            status_bar = getattr(self.window, "statusBar")()
+            status_bar = getattr(self.window, "statusBar")()  # noqa: B009 - window is Any duck-typed; direct access breaks statusBar-less windows
             if status_bar:
                 status_bar.showMessage(f"📥 업데이트 v{manifest.version} 다운로드 중...", 5000)
 
@@ -284,7 +284,7 @@ class UpdaterController(QObject):
         if not interactive:
             return
         if self.window and hasattr(self.window, "statusBar"):
-            status_bar = getattr(self.window, "statusBar")()
+            status_bar = getattr(self.window, "statusBar")()  # noqa: B009 - window is Any duck-typed; direct access breaks statusBar-less windows
             if status_bar:
                 status_bar.showMessage("✅ 현재 최신 버전을 사용 중입니다.", 3000)
         QMessageBox.information(

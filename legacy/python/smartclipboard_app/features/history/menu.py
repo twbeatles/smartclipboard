@@ -215,7 +215,7 @@ def show_context_menu_impl(self, pos, THEMES, webbrowser):
     collection_menu = _ensure(menu.addMenu("📁 컬렉션으로 이동"))
     collections = self.db.get_collections()
     if collections:
-        for cid, cname, cicon, ccolor, _ in collections:
+        for cid, cname, cicon, _ccolor, _ in collections:
             c_action = _ensure(collection_menu.addAction(f"{cicon} {cname}"))
             c_action.triggered.connect(lambda checked, col_id=cid: self.move_to_collection(col_id))
         collection_menu.addSeparator()

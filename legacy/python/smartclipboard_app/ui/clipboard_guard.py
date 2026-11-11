@@ -16,7 +16,7 @@ def mark_internal_copy(parent: object | None) -> None:
     if parent is None or not hasattr(parent, "is_internal_copy"):
         return
     try:
-        setattr(parent, "is_internal_copy", True)
+        setattr(parent, "is_internal_copy", True)  # noqa: B010 - dynamic parent contract; direct assignment trips pyright on object type
     except Exception:
         pass
 

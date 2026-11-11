@@ -2082,7 +2082,7 @@ class UiDialogsWidgetsTests(unittest.TestCase):
                 self.assertIsNone(getattr(parent, "_vault_clipboard_expected_text", None))
 
                 clipboard.setText("vault-secret")
-                setattr(parent, "_vault_clipboard_expected_text", "vault-secret")
+                setattr(parent, "_vault_clipboard_expected_text", "vault-secret")  # noqa: B010 - fake has no such attr; direct assignment trips pyright
                 dialog._clear_clipboard_if_unchanged("vault-secret")
                 self.assertEqual(clipboard.text(), "")
                 self.assertIsNone(getattr(parent, "_vault_clipboard_expected_text", None))

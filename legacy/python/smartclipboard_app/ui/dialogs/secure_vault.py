@@ -47,8 +47,8 @@ def _vault_parent(value: object | None) -> _VaultParent | None:
 def _arm_parent_vault_clipboard(parent_window: object | None, plaintext: str) -> None:
     if parent_window is None:
         return
-    setattr(parent_window, "_vault_clipboard_expected_text", plaintext)
-    setattr(parent_window, "_vault_clipboard_expires_at", time.monotonic() + (VAULT_CLIPBOARD_CLEAR_MS / 1000))
+    setattr(parent_window, "_vault_clipboard_expected_text", plaintext)  # noqa: B010 - dynamic parent contract; direct assignment trips pyright on object type
+    setattr(parent_window, "_vault_clipboard_expires_at", time.monotonic() + (VAULT_CLIPBOARD_CLEAR_MS / 1000))  # noqa: B010 - dynamic parent contract; direct assignment trips pyright on object type
 
 
 def _disarm_parent_vault_clipboard(parent_window: object | None, expected_text: str | None = None) -> None:
@@ -57,8 +57,8 @@ def _disarm_parent_vault_clipboard(parent_window: object | None, expected_text: 
     armed_text = getattr(parent_window, "_vault_clipboard_expected_text", None)
     if expected_text is not None and armed_text != expected_text:
         return
-    setattr(parent_window, "_vault_clipboard_expected_text", None)
-    setattr(parent_window, "_vault_clipboard_expires_at", None)
+    setattr(parent_window, "_vault_clipboard_expected_text", None)  # noqa: B010 - dynamic parent contract; direct assignment trips pyright on object type
+    setattr(parent_window, "_vault_clipboard_expires_at", None)  # noqa: B010 - dynamic parent contract; direct assignment trips pyright on object type
 
 
 class SecureVaultDialog(QDialog):
@@ -215,7 +215,7 @@ class SecureVaultDialog(QDialog):
 
         items = self.db.get_vault_items()
         self.table.setRowCount(0)
-        for row_idx, (vid, encrypted, label, created_at) in enumerate(items):
+        for row_idx, (vid, _encrypted, label, created_at) in enumerate(items):
             self.table.insertRow(row_idx)
 
             label_item = QTableWidgetItem(label or "[레이블 없음]")
