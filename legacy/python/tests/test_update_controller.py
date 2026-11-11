@@ -4,7 +4,6 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from PyQt6.QtWidgets import QApplication
-
 from smartclipboard_app.features.updater.controller import UpdaterController
 from smartclipboard_core.update_manifest import ReleaseManifest
 

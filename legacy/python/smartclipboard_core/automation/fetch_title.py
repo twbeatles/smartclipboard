@@ -7,7 +7,11 @@ import re
 from typing import Any, Optional
 from urllib.parse import urljoin
 
-from .cache import TITLE_FETCH_MAX_BYTES, TITLE_FETCH_MAX_REDIRECTS, URL_TRAILING_PUNCTUATION
+from .cache import (
+    TITLE_FETCH_MAX_BYTES,
+    TITLE_FETCH_MAX_REDIRECTS,
+    URL_TRAILING_PUNCTUATION,
+)
 from .network_guard import is_blocked_title_fetch_reason, validate_title_fetch_url
 
 requests: Any | None

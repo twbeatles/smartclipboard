@@ -16,7 +16,6 @@ from .db_parts import (
 )
 from .db_parts.shared import APP_DIR
 
-
 DB_FILE = os.path.join(APP_DIR, "clipboard_history_v6.db")
 
 

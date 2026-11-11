@@ -7,7 +7,6 @@ import datetime
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QColor, QPixmap
 from PyQt6.QtWidgets import QTableWidgetItem
-
 from smartclipboard_core.file_paths import (
     build_file_paths_detail_text,
     build_file_paths_tooltip,

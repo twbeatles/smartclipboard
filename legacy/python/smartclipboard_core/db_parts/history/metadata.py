@@ -2,7 +2,6 @@
 
 import sqlite3
 
-
 from ..shared import logger
 from ..typing_helpers import DBRuntimeMixin
 

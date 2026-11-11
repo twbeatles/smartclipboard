@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Protocol, cast
 
-from PyQt6.QtCore import QPoint, QTimer, Qt, pyqtSignal
+from PyQt6.QtCore import QPoint, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QMouseEvent, QPixmap, QShowEvent
 from PyQt6.QtWidgets import (
     QApplication,
@@ -18,12 +18,15 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from smartclipboard_app.ui.clipboard_guard import mark_internal_copy, restore_file_clipboard
 from smartclipboard_core.file_paths import (
     build_file_paths_tooltip,
     describe_file_paths_with_status,
     file_paths_from_content,
+)
+
+from smartclipboard_app.ui.clipboard_guard import (
+    mark_internal_copy,
+    restore_file_clipboard,
 )
 
 logger = logging.getLogger(__name__)

@@ -11,7 +11,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from smartclipboard_core.update_installer import apply_staged_update, write_update_result
+from smartclipboard_core.update_installer import (
+    apply_staged_update,
+    write_update_result,
+)
 
 
 def _wait_for_parent(parent_pid: int, timeout: float = 30.0) -> None:

@@ -3,7 +3,6 @@
 import datetime
 import sqlite3
 
-
 from ..shared import FILTER_TAG_MAP, history_order_by, logger
 from ..typing_helpers import DBRuntimeMixin
 

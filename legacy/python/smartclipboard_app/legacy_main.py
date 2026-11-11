@@ -11,10 +11,14 @@ import importlib
 import logging
 import marshal
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
-from .legacy_payload import DEFAULT_MANIFEST_FILENAME, load_payload_manifest, validate_payload_manifest
+from .legacy_payload import (
+    DEFAULT_MANIFEST_FILENAME,
+    load_payload_manifest,
+    validate_payload_manifest,
+)
 
 logger = logging.getLogger(__name__)
 

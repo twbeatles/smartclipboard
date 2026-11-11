@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QTimer, Qt
+from PyQt6.QtCore import QEvent, Qt, QTimer
 
 
 def event_filter_body(self, source, event, fallback_event_filter):

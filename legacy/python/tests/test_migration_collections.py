@@ -6,7 +6,6 @@ import unittest
 from smartclipboard_app.legacy_main_src import ExportImportManager
 from smartclipboard_core.database import ClipboardDB
 
-
 TEST_TMP_ROOT = os.path.join(os.getcwd(), ".tmp-unittest")
 os.makedirs(TEST_TMP_ROOT, exist_ok=True)
 

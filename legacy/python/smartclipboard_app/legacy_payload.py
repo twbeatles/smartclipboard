@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-
 PAYLOAD_MANIFEST_VERSION = 1
 DEFAULT_PAYLOAD_FILENAME = "legacy_main_payload.marshal"
 DEFAULT_MANIFEST_FILENAME = "legacy_main_payload.manifest.json"

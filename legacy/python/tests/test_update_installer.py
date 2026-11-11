@@ -5,7 +5,6 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
-
 from unittest import mock
 
 from smartclipboard_core.update_installer import (

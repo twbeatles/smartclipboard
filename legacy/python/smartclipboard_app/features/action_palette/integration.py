@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from smartclipboard_core.action_palette import ActionExecutor, create_default_registry
 from smartclipboard_app.ui.widgets.toast import ToastNotification
+from smartclipboard_core.action_palette import ActionExecutor, create_default_registry
 
 from .dialog import ActionPaletteDialog
 from .preview import ActionPreviewDialog

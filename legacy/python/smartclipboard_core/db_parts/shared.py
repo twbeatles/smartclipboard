@@ -4,8 +4,6 @@ import logging
 
 from smartclipboard_core.app_paths import get_app_directory
 
-
-
 APP_DIR = get_app_directory()
 DEFAULT_MAX_HISTORY = 100
 CLEANUP_INTERVAL = 10

@@ -8,7 +8,7 @@ import time
 from typing import Any
 
 from .bootstrap import store_vault_bootstrap
-from .crypto import Fernet, HAS_CRYPTO, create_salt, derive_key
+from .crypto import HAS_CRYPTO, Fernet, create_salt, derive_key
 from .timeout import has_timed_out
 
 logger = logging.getLogger(__name__)

@@ -6,7 +6,6 @@ import logging
 import webbrowser
 from typing import Any
 
-from smartclipboard_core.action_palette import ActionContext, ActionResult, build_context
 from smartclipboard_core.automation.fetch_title import (
     extract_first_url,
     fetch_title_logic,
@@ -15,8 +14,14 @@ from smartclipboard_core.automation.fetch_title import (
 )
 from smartclipboard_core.file_paths import file_paths_from_content
 from smartclipboard_core.worker import Worker
+
 from smartclipboard_app.ui.clipboard_guard import mark_internal_copy
 from smartclipboard_app.ui.widgets.toast import ToastNotification
+from smartclipboard_core.action_palette import (
+    ActionContext,
+    ActionResult,
+    build_context,
+)
 
 logger = logging.getLogger(__name__)
 

@@ -11,7 +11,10 @@ try:
 except ImportError:
     qrcode = None
 
-from smartclipboard_core.action_palette.builtins.url import QR_MAX_CHARS, qr_text_is_supported
+from smartclipboard_core.action_palette.builtins.url import (
+    QR_MAX_CHARS,
+    qr_text_is_supported,
+)
 
 
 def has_qrcode() -> bool:

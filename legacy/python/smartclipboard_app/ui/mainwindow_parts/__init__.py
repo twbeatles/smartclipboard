@@ -25,7 +25,11 @@ from smartclipboard_app.features.shell import (
     update_status_bar_impl,
     update_tray_theme_impl,
 )
-from smartclipboard_app.features.shell_ui import event_filter_impl, handle_drop_event_impl, init_ui_impl
+from smartclipboard_app.features.shell_ui import (
+    event_filter_impl,
+    handle_drop_event_impl,
+    init_ui_impl,
+)
 from smartclipboard_app.features.tray_hotkey import (
     init_tray_impl,
     on_tray_activated_impl,

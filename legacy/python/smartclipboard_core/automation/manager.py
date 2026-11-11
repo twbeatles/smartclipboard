@@ -10,7 +10,12 @@ from collections import OrderedDict
 
 from PyQt6.QtCore import QObject, QThreadPool, pyqtSignal
 
-from .cache import TITLE_CACHE_MAX_ENTRIES, TITLE_CACHE_TTL_SECONDS, TITLE_FETCH_MAX_THREADS
+from ..worker import Worker
+from .cache import (
+    TITLE_CACHE_MAX_ENTRIES,
+    TITLE_CACHE_TTL_SECONDS,
+    TITLE_FETCH_MAX_THREADS,
+)
 from .fetch_title import (
     HAS_WEB,
     extract_first_url,
@@ -18,8 +23,12 @@ from .fetch_title import (
     is_blocked_title_fetch_reason,
     validate_title_fetch_url,
 )
-from .formatters import format_email, format_phone, replacement_text_from_result, transform_text
-from ..worker import Worker
+from .formatters import (
+    format_email,
+    format_phone,
+    replacement_text_from_result,
+    transform_text,
+)
 
 logger = logging.getLogger(__name__)
 

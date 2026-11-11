@@ -1,16 +1,15 @@
 from __future__ import annotations
 
+import base64
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
 from scripts.build_update_manifest import build_manifest
 from smartclipboard_core.update_manifest import verify_release_manifest
-import base64
-from cryptography.hazmat.primitives import serialization
 
 
 class BuildUpdateManifestTests(unittest.TestCase):

@@ -1,15 +1,6 @@
-from .database import ClipboardDB
 from .actions import ClipboardActionManager, extract_first_url
-from .worker import Worker, WorkerSignals
 from .config import Config
-from .update_manifest import (
-    NoUpdateAvailableError,
-    ReleaseManifest,
-    canonical_manifest_payload,
-    download_release_manifest,
-    is_newer_version,
-    verify_release_manifest,
-)
+from .database import ClipboardDB
 from .update_installer import (
     UpdateApplyError,
     apply_staged_update,
@@ -22,6 +13,15 @@ from .update_installer import (
     update_result_path,
     write_update_result,
 )
+from .update_manifest import (
+    NoUpdateAvailableError,
+    ReleaseManifest,
+    canonical_manifest_payload,
+    download_release_manifest,
+    is_newer_version,
+    verify_release_manifest,
+)
+from .worker import Worker, WorkerSignals
 
 __all__ = [
     "ClipboardDB",

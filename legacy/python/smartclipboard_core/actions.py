@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import socket
 
-from .automation.fetch_title import HAS_WEB, extract_first_url, fetch_title_logic, requests
+from .automation.fetch_title import (
+    HAS_WEB,
+    extract_first_url,
+    fetch_title_logic,
+    requests,
+)
 from .automation.formatters import format_email, format_phone, transform_text
 from .automation.manager import ClipboardActionManager as _ClipboardActionManager
 

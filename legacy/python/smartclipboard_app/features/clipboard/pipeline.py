@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
-from smartclipboard_app.ui.clipboard_guard import extract_local_file_paths, mark_internal_copy
-from smartclipboard_app.ui.widgets.toast import ToastNotification
 from smartclipboard_core.automation.formatters import replacement_text_from_result
 from smartclipboard_core.file_paths import describe_file_paths, file_content_from_paths
 from smartclipboard_core.limits import IMAGE_CLIPBOARD_MAX_BYTES
+
+from smartclipboard_app.ui.clipboard_guard import (
+    extract_local_file_paths,
+    mark_internal_copy,
+)
+from smartclipboard_app.ui.widgets.toast import ToastNotification
 
 TEXT_CLIPBOARD_MAX_BYTES = 1 * 1024 * 1024
 

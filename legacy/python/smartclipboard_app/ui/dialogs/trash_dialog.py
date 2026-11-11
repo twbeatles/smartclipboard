@@ -18,7 +18,6 @@ from PyQt6.QtWidgets import (
     QTableWidgetItem,
     QVBoxLayout,
 )
-
 from smartclipboard_core.file_paths import describe_file_paths, file_paths_from_content
 
 FALLBACK_THEMES = {

@@ -1,12 +1,12 @@
-import inspect
 import importlib
+import inspect
 import json
 import pathlib
 import unittest
 from typing import cast
 
-from scripts.refactor_symbol_inventory import build_inventory
 import smartclipboard_app.legacy_main_src as legacy_main_src
+from scripts.refactor_symbol_inventory import build_inventory
 from smartclipboard_core.database import ClipboardDB
 
 

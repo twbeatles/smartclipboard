@@ -6,10 +6,10 @@ from pathlib import Path
 
 from scripts.check_release_prereqs import (
     check_icon,
-    check_spec_no_dunder_file,
     check_package_smoke_workdir,
     check_release_workflow_smoke,
     check_required_files,
+    check_spec_no_dunder_file,
     check_versions,
     collect_errors,
     short_version,

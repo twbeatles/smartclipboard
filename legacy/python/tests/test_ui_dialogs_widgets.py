@@ -7,13 +7,18 @@ from contextlib import contextmanager
 from typing import Any, cast
 from unittest import mock
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QTableWidget, QWidget
-
 import smartclipboard_app.legacy_main_src as legacy_main_src
 import smartclipboard_app.ui.mainwindow_parts.menu_ops as menu_ops
-from smartclipboard_core.file_paths import file_content_from_paths
-from smartclipboard_core.database import ClipboardDB
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QApplication,
+    QListWidgetItem,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QTableWidget,
+    QWidget,
+)
 from smartclipboard_app.ui.dialogs.clipboard_actions import ClipboardActionsDialog
 from smartclipboard_app.ui.dialogs.collections import CollectionManagerDialog
 from smartclipboard_app.ui.dialogs.copy_rules import CopyRuleEditDialog
@@ -22,6 +27,11 @@ from smartclipboard_app.ui.dialogs.hotkeys import DEFAULT_HOTKEYS, HotkeySetting
 from smartclipboard_app.ui.dialogs.import_dialog import ImportDialog
 from smartclipboard_app.ui.dialogs.secure_vault import SecureVaultDialog
 from smartclipboard_app.ui.dialogs.settings import FALLBACK_THEMES, SettingsDialog
+from smartclipboard_app.ui.dialogs.snippets import (
+    SnippetDialog,
+    SnippetManagerDialog,
+    validate_snippet_shortcut,
+)
 from smartclipboard_app.ui.mainwindow_parts.clipboard_runtime_ops import (
     apply_copy_rules_impl,
     on_clipboard_change_impl,
@@ -29,13 +39,25 @@ from smartclipboard_app.ui.mainwindow_parts.clipboard_runtime_ops import (
     process_clipboard_impl,
     process_text_clipboard_impl,
 )
-from smartclipboard_app.ui.mainwindow_parts.status_lifecycle_ops import quit_app_impl, run_periodic_cleanup_impl
-from smartclipboard_app.ui.dialogs.snippets import SnippetDialog, SnippetManagerDialog, validate_snippet_shortcut
-from smartclipboard_app.ui.mainwindow_parts.table_ops import get_display_items_impl, load_data_impl, populate_table_impl
-from smartclipboard_app.ui.mainwindow_parts.tray_hotkey_ops import paste_last_item_slot_impl
-from smartclipboard_app.ui.mainwindow_parts.tray_hotkey_ops import register_hotkeys_impl
-from smartclipboard_app.ui.mainwindow_parts.ui_dragdrop_ops import handle_drop_event_body
+from smartclipboard_app.ui.mainwindow_parts.status_lifecycle_ops import (
+    quit_app_impl,
+    run_periodic_cleanup_impl,
+)
+from smartclipboard_app.ui.mainwindow_parts.table_ops import (
+    get_display_items_impl,
+    load_data_impl,
+    populate_table_impl,
+)
+from smartclipboard_app.ui.mainwindow_parts.tray_hotkey_ops import (
+    paste_last_item_slot_impl,
+    register_hotkeys_impl,
+)
+from smartclipboard_app.ui.mainwindow_parts.ui_dragdrop_ops import (
+    handle_drop_event_body,
+)
 from smartclipboard_app.ui.widgets.floating_mini_window import FloatingMiniWindow
+from smartclipboard_core.database import ClipboardDB
+from smartclipboard_core.file_paths import file_content_from_paths
 
 
 class _FakeSettingsDB:

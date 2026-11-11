@@ -16,7 +16,11 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
-from smartclipboard_core.action_palette import ActionContext, ActionRegistry, ClipboardPaletteAction
+from smartclipboard_core.action_palette import (
+    ActionContext,
+    ActionRegistry,
+    ClipboardPaletteAction,
+)
 
 _CATEGORY_LABELS = {
     "url": "URL",

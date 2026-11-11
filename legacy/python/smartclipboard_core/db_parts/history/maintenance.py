@@ -4,7 +4,6 @@ import datetime
 import os
 import sqlite3
 
-
 from ..shared import DEFAULT_MAX_HISTORY, logger
 from ..typing_helpers import DBRuntimeMixin
 

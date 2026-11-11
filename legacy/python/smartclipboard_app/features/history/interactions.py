@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+
 def edit_tag_impl(self, namespace):
     QDialog = namespace["QDialog"]
     TagEditDialog = namespace["TagEditDialog"]

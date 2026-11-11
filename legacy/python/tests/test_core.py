@@ -11,7 +11,6 @@ from typing import Any, cast
 from unittest import mock
 
 from PyQt6.QtWidgets import QApplication
-
 from smartclipboard_app.features.import_export.backup import (
     inspect_restore_database,
     replace_database_from_backup,
@@ -19,9 +18,14 @@ from smartclipboard_app.features.import_export.backup import (
 )
 from smartclipboard_app.managers.export_import import ExportImportManager
 from smartclipboard_app.managers.secure_vault import HAS_CRYPTO, SecureVaultManager
-from smartclipboard_core.actions import HAS_WEB, ClipboardActionManager, extract_first_url
-from smartclipboard_core.database import ClipboardDB
+from smartclipboard_core.actions import (
+    HAS_WEB,
+    ClipboardActionManager,
+    extract_first_url,
+)
 from smartclipboard_core.app_paths import get_app_directory as get_core_app_directory
+from smartclipboard_core.database import ClipboardDB
+from smartclipboard_core.db_parts.search.schema import _execute_add_column
 from smartclipboard_core.file_paths import (
     build_file_paths_detail_text,
     build_file_paths_tooltip,
@@ -30,8 +34,6 @@ from smartclipboard_core.file_paths import (
     file_signature_from_paths,
 )
 from smartclipboard_core.limits import IMAGE_CLIPBOARD_MAX_BYTES
-from smartclipboard_core.db_parts.search.schema import _execute_add_column
-
 
 TEST_TMP_ROOT = os.path.join(os.getcwd(), ".tmp-unittest")
 os.makedirs(TEST_TMP_ROOT, exist_ok=True)

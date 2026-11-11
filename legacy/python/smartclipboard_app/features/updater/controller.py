@@ -13,7 +13,6 @@ from uuid import uuid4
 
 from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot
 from PyQt6.QtWidgets import QApplication, QMessageBox
-
 from smartclipboard_core.config import Config
 from smartclipboard_core.update_installer import (
     consume_update_result,

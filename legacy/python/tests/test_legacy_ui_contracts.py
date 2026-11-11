@@ -6,7 +6,6 @@ from unittest import mock
 
 import smartclipboard_app.legacy_main_src as legacy_main_src
 
-
 LEGACY_SRC = pathlib.Path("smartclipboard_app/legacy_main_src.py")
 
 

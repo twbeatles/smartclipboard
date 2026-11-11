@@ -7,19 +7,23 @@ from unittest import mock
 from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import QApplication, QDialog
-
 from smartclipboard_app.features.action_palette.dialog import ActionPaletteDialog
 from smartclipboard_app.features.action_palette.preview import ActionPreviewDialog
 from smartclipboard_app.features.action_palette.services import (
     apply_result,
     context_from_item,
-    start_fetch_title,
     shutdown_palette_workers,
+    start_fetch_title,
 )
-from smartclipboard_core.action_palette import ActionResult, build_context, create_default_registry
-from smartclipboard_core.database import ClipboardDB
-from smartclipboard_app.ui.dialogs.snippets import APP_LOCAL_SHORTCUTS
 from smartclipboard_app.features.history.menu import show_context_menu_impl
+from smartclipboard_app.ui.dialogs.snippets import APP_LOCAL_SHORTCUTS
+from smartclipboard_core.database import ClipboardDB
+
+from smartclipboard_core.action_palette import (
+    ActionResult,
+    build_context,
+    create_default_registry,
+)
 
 TEST_TMP_ROOT = os.path.join(os.getcwd(), ".tmp-unittest")
 os.makedirs(TEST_TMP_ROOT, exist_ok=True)
@@ -231,7 +235,9 @@ class ActionPaletteUiTests(unittest.TestCase):
         shutdown_palette_workers(window)
         context = build_context(item_id=1, raw_text="https://example.com")
         with mock.patch("smartclipboard_app.features.action_palette.services.ToastNotification.show_toast") as toast:
-            from smartclipboard_app.features.action_palette import services as palette_services
+            from smartclipboard_app.features.action_palette import (
+                services as palette_services,
+            )
 
             palette_services._handle_title_result(
                 window,

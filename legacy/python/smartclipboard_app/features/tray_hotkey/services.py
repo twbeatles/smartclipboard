@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from smartclipboard_app.ui.clipboard_guard import mark_internal_copy, restore_file_clipboard
 from smartclipboard_core.file_paths import file_paths_from_content
+
+from smartclipboard_app.ui.clipboard_guard import (
+    mark_internal_copy,
+    restore_file_clipboard,
+)
 
 
 def _normalized_hotkey_value(value, fallback: str) -> str:

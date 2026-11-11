@@ -152,7 +152,9 @@ def quit_app_impl(self, logger, keyboard, qapplication_cls):
             logger.debug("미니 창 종료")
 
         try:
-            from smartclipboard_app.features.action_palette.services import shutdown_palette_workers
+            from smartclipboard_app.features.action_palette.services import (
+                shutdown_palette_workers,
+            )
 
             shutdown_palette_workers(self)
         except Exception:

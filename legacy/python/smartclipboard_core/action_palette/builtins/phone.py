@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import re
 
-from smartclipboard_core.automation.formatters import format_phone, replacement_text_from_result
+from smartclipboard_core.automation.formatters import (
+    format_phone,
+    replacement_text_from_result,
+)
 
 from ..models import ActionContext, ActionResult
 from ..registry import FunctionAction

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
-from smartclipboard_app.features.history.controller import HistoryController as TableController
+from smartclipboard_app.features.history.controller import (
+    HistoryController as TableController,
+)
 
 __all__ = ["TableController"]

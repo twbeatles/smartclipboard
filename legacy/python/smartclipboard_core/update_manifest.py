@@ -14,7 +14,6 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from smartclipboard_core.config import Config
 
-
 _VERSION_PATTERN = re.compile(r"^\d+(?:\.\d+)*$")
 _SHA256_PATTERN = re.compile(r"^[0-9a-fA-F]{64}$")
 
