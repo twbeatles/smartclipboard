@@ -53,7 +53,9 @@ def bind_window_facets(window) -> tuple[WindowState, WindowServices, WindowWidge
         is_internal_copy=bool(getattr(window, "is_internal_copy", False)),
         is_privacy_mode=bool(getattr(window, "is_privacy_mode", False)),
         current_tag_filter=getattr(window, "current_tag_filter", None),
-        current_collection_filter=getattr(window, "current_collection_filter", "__all__"),
+        current_collection_filter=getattr(
+            window, "current_collection_filter", "__all__"
+        ),
         sort_column=int(getattr(window, "sort_column", 3) or 3),
         sort_order=getattr(window, "sort_order", None),
     )

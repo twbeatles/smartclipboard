@@ -14,11 +14,19 @@ class MainWindow(LegacyMainWindow):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         bind_window_facets(self)
-        self.clipboard_controller = getattr(self, "clipboard_controller", ClipboardController(self))
+        self.clipboard_controller = getattr(
+            self, "clipboard_controller", ClipboardController(self)
+        )
         self.table_controller = getattr(self, "table_controller", TableController(self))
-        self.tray_hotkey_controller = getattr(self, "tray_hotkey_controller", TrayHotkeyController(self))
-        self.lifecycle_controller = getattr(self, "lifecycle_controller", LifecycleController(self))
-        self.updater_controller = getattr(self, "updater_controller", UpdaterController(self))
+        self.tray_hotkey_controller = getattr(
+            self, "tray_hotkey_controller", TrayHotkeyController(self)
+        )
+        self.lifecycle_controller = getattr(
+            self, "lifecycle_controller", LifecycleController(self)
+        )
+        self.updater_controller = getattr(
+            self, "updater_controller", UpdaterController(self)
+        )
         self.updater_controller.notify_pending_update_result()
         from PyQt6.QtCore import QTimer
 
@@ -36,4 +44,3 @@ class MainWindow(LegacyMainWindow):
             "lifecycle": self.lifecycle_controller,
             "updater": self.updater_controller,
         }
-

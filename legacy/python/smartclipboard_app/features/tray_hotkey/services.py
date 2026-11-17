@@ -31,15 +31,23 @@ def _load_hotkeys(self, logger, json, default_hotkeys, hotkeys_override=None):
             if not isinstance(hotkeys, dict):
                 raise ValueError("hotkeys must be a JSON object")
         except Exception as parse_exc:
-            logger.warning(f"Invalid hotkeys setting; resetting to defaults: {parse_exc}")
+            logger.warning(
+                f"Invalid hotkeys setting; resetting to defaults: {parse_exc}"
+            )
             hotkeys = dict(default_hotkeys)
             if hotkeys_override is None:
                 self.db.set_setting("hotkeys", json.dumps(hotkeys))
 
     return {
-        "show_main": _normalized_hotkey_value(hotkeys.get("show_main"), default_hotkeys["show_main"]),
-        "show_mini": _normalized_hotkey_value(hotkeys.get("show_mini"), default_hotkeys["show_mini"]),
-        "paste_last": _normalized_hotkey_value(hotkeys.get("paste_last"), default_hotkeys["paste_last"]),
+        "show_main": _normalized_hotkey_value(
+            hotkeys.get("show_main"), default_hotkeys["show_main"]
+        ),
+        "show_mini": _normalized_hotkey_value(
+            hotkeys.get("show_mini"), default_hotkeys["show_mini"]
+        ),
+        "paste_last": _normalized_hotkey_value(
+            hotkeys.get("paste_last"), default_hotkeys["paste_last"]
+        ),
     }
 
 
@@ -65,10 +73,20 @@ def _remove_hotkeys(keyboard, handles):
 
 def _register_hotkey_handles(self, keyboard, hotkeys, mini_enabled):
     handles = []
-    handles.append(keyboard.add_hotkey(hotkeys["show_main"], lambda: self.show_main_signal.emit()))
+    handles.append(
+        keyboard.add_hotkey(hotkeys["show_main"], lambda: self.show_main_signal.emit())
+    )
     if mini_enabled:
-        handles.append(keyboard.add_hotkey(hotkeys["show_mini"], lambda: self.toggle_mini_signal.emit()))
-    handles.append(keyboard.add_hotkey(hotkeys["paste_last"], lambda: self.paste_last_signal.emit()))
+        handles.append(
+            keyboard.add_hotkey(
+                hotkeys["show_mini"], lambda: self.toggle_mini_signal.emit()
+            )
+        )
+    handles.append(
+        keyboard.add_hotkey(
+            hotkeys["paste_last"], lambda: self.paste_last_signal.emit()
+        )
+    )
     return handles
 
 
@@ -85,7 +103,9 @@ def register_hotkeys_impl(
     mini_enabled = self.db.get_setting("mini_window_enabled", "true").lower() == "true"
     old_handles = list(getattr(self, "_registered_hotkeys", []) or [])
     old_hotkeys = _load_hotkeys(self, logger, json, default_hotkeys)
-    hotkeys = _load_hotkeys(self, logger, json, default_hotkeys, hotkeys_override=hotkeys_override)
+    hotkeys = _load_hotkeys(
+        self, logger, json, default_hotkeys, hotkeys_override=hotkeys_override
+    )
 
     validation_error = _validate_hotkeys(hotkeys)
     if validation_error:
@@ -116,7 +136,9 @@ def register_hotkeys_impl(
     except Exception as hotkey_exc:
         _remove_hotkeys(keyboard, new_handles)
         try:
-            restored_handles = _register_hotkey_handles(self, keyboard, old_hotkeys, mini_enabled)
+            restored_handles = _register_hotkey_handles(
+                self, keyboard, old_hotkeys, mini_enabled
+            )
         except Exception as restore_exc:
             restored_handles = []
             logger.warning(f"Hotkey restore error: {restore_exc}")
@@ -162,16 +184,28 @@ def paste_last_item_slot_impl(self, logger, qpixmap_cls, qtimer_cls, keyboard):
             pixmap.loadFromData(blob)
             self.clipboard.setPixmap(pixmap)
         elif ptype == "FILE":
-            restore_result = restore_file_clipboard(self, self.clipboard, file_paths_from_content(content))
+            restore_result = restore_file_clipboard(
+                self, self.clipboard, file_paths_from_content(content)
+            )
             if not restore_result["applied"]:
                 status_bar_getter = getattr(self, "statusBar", None)
-                status_bar = cast(Any, status_bar_getter()) if callable(status_bar_getter) else None
+                status_bar = (
+                    cast(Any, status_bar_getter())
+                    if callable(status_bar_getter)
+                    else None
+                )
                 if status_bar is not None:
-                    status_bar.showMessage("⚠️ 복원 가능한 파일이 없어 붙여넣기를 건너뛰었습니다.", 2500)
+                    status_bar.showMessage(
+                        "⚠️ 복원 가능한 파일이 없어 붙여넣기를 건너뛰었습니다.", 2500
+                    )
                 return
             if restore_result["missing_paths"]:
                 status_bar_getter = getattr(self, "statusBar", None)
-                status_bar = cast(Any, status_bar_getter()) if callable(status_bar_getter) else None
+                status_bar = (
+                    cast(Any, status_bar_getter())
+                    if callable(status_bar_getter)
+                    else None
+                )
                 available_paths = restore_result.get("available_paths", [])
                 if status_bar is not None:
                     status_bar.showMessage(

@@ -82,7 +82,12 @@ class _FakeSettingsDB:
 
 
 class _FailingSettingsDB(_FakeSettingsDB):
-    def __init__(self, values=None, fail_key: str | None = "theme", mismatch_key: str | None = None):
+    def __init__(
+        self,
+        values=None,
+        fail_key: str | None = "theme",
+        mismatch_key: str | None = None,
+    ):
         super().__init__(values)
         self.fail_key = fail_key
         self.mismatch_key = mismatch_key
@@ -110,8 +115,15 @@ class _FakeImportExportManager:
             "imported": 2,
             "skipped": 0,
             "warnings": [],
-            "backup_path": os.path.join(os.getcwd(), "backups", "pre_import_20260412_120000.db"),
-            "collection_summary": {"created": 0, "reused": 0, "remapped": 0, "cleared": 0},
+            "backup_path": os.path.join(
+                os.getcwd(), "backups", "pre_import_20260412_120000.db"
+            ),
+            "collection_summary": {
+                "created": 0,
+                "reused": 0,
+                "remapped": 0,
+                "cleared": 0,
+            },
         }
         return 2
 
@@ -123,8 +135,15 @@ class _FakeImportExportManager:
             "imported": 1,
             "skipped": 2,
             "warnings": ["CSV import warning"],
-            "backup_path": os.path.join(os.getcwd(), "backups", "pre_import_20260412_120001.db"),
-            "collection_summary": {"created": 0, "reused": 0, "remapped": 0, "cleared": 1},
+            "backup_path": os.path.join(
+                os.getcwd(), "backups", "pre_import_20260412_120001.db"
+            ),
+            "collection_summary": {
+                "created": 0,
+                "reused": 0,
+                "remapped": 0,
+                "cleared": 1,
+            },
         }
         return 1
 
@@ -386,7 +405,9 @@ class _FakeSignal:
 
 class _FakeHotkeyWindow:
     def __init__(self):
-        self.db = _FakeSettingsDB({"hotkeys": json.dumps(DEFAULT_HOTKEYS), "mini_window_enabled": "true"})
+        self.db = _FakeSettingsDB(
+            {"hotkeys": json.dumps(DEFAULT_HOTKEYS), "mini_window_enabled": "true"}
+        )
         self.show_main_signal = _FakeSignal()
         self.toggle_mini_signal = _FakeSignal()
         self.paste_last_signal = _FakeSignal()
@@ -414,7 +435,9 @@ class _FakeStartupHotkeyWindow:
         return False
 
     def notify_hotkey_registration_failure(self):
-        return legacy_main_src.MainWindow.notify_hotkey_registration_failure(cast(Any, self))
+        return legacy_main_src.MainWindow.notify_hotkey_registration_failure(
+            cast(Any, self)
+        )
 
     def statusBar(self):
         return self.status_bar
@@ -1189,7 +1212,13 @@ class UiDialogsWidgetsTests(unittest.TestCase):
                 "log_level": "not-a-level",
             }
         )
-        dialog = SettingsDialog(None, db, current_theme="unknown-theme", themes=FALLBACK_THEMES, max_history=123)
+        dialog = SettingsDialog(
+            None,
+            db,
+            current_theme="unknown-theme",
+            themes=FALLBACK_THEMES,
+            max_history=123,
+        )
         try:
             self.assertEqual(dialog.max_history_spin.value(), 123)
             self.assertTrue(dialog.mini_window_enabled.isChecked())
@@ -1198,8 +1227,12 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             dialog.close()
 
     def test_settings_dialog_stays_open_when_setting_write_fails(self):
-        db = _FailingSettingsDB({"mini_window_enabled": "true", "log_level": "INFO"}, fail_key="theme")
-        dialog = SettingsDialog(None, db, current_theme="dark", themes=FALLBACK_THEMES, max_history=100)
+        db = _FailingSettingsDB(
+            {"mini_window_enabled": "true", "log_level": "INFO"}, fail_key="theme"
+        )
+        dialog = SettingsDialog(
+            None, db, current_theme="dark", themes=FALLBACK_THEMES, max_history=100
+        )
         try:
             with mock.patch.object(QMessageBox, "critical") as critical_mock:
                 dialog.save_settings()
@@ -1214,7 +1247,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             fail_key=None,
             mismatch_key="max_history",
         )
-        dialog = SettingsDialog(None, db, current_theme="dark", themes=FALLBACK_THEMES, max_history=100)
+        dialog = SettingsDialog(
+            None, db, current_theme="dark", themes=FALLBACK_THEMES, max_history=100
+        )
         try:
             dialog.max_history_spin.setValue(222)
             with mock.patch.object(QMessageBox, "critical") as critical_mock:
@@ -1227,11 +1262,15 @@ class UiDialogsWidgetsTests(unittest.TestCase):
     def test_settings_dialog_rolls_back_only_mini_window_on_hotkey_failure(self):
         db = _FakeSettingsDB({"mini_window_enabled": "false", "log_level": "INFO"})
         parent = _FakeSettingsParent()
-        dialog = SettingsDialog(parent, db, current_theme="dark", themes=FALLBACK_THEMES, max_history=100)
+        dialog = SettingsDialog(
+            parent, db, current_theme="dark", themes=FALLBACK_THEMES, max_history=100
+        )
         try:
             dialog.mini_window_enabled.setChecked(True)
             dialog.max_history_spin.setValue(222)
-            dialog.log_level_combo.setCurrentIndex(dialog.log_level_combo.findData("DEBUG"))
+            dialog.log_level_combo.setCurrentIndex(
+                dialog.log_level_combo.findData("DEBUG")
+            )
             with mock.patch.object(QMessageBox, "warning") as warning_mock:
                 dialog.save_settings()
             self.assertEqual(db.values["mini_window_enabled"], "false")
@@ -1245,8 +1284,12 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             dialog.close()
 
     def test_settings_dialog_warns_that_max_history_cleanup_is_permanent(self):
-        db = _FakeSettingsDB({"max_history": 100, "mini_window_enabled": "true", "log_level": "INFO"})
-        dialog = SettingsDialog(None, db, current_theme="dark", themes=FALLBACK_THEMES, max_history=100)
+        db = _FakeSettingsDB(
+            {"max_history": 100, "mini_window_enabled": "true", "log_level": "INFO"}
+        )
+        dialog = SettingsDialog(
+            None, db, current_theme="dark", themes=FALLBACK_THEMES, max_history=100
+        )
         try:
             self.assertIn("영구 삭제", dialog.max_history_warning.text())
             self.assertIn("영구 삭제", dialog.max_history_spin.toolTip())
@@ -1254,9 +1297,13 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             dialog.close()
 
     def test_settings_dialog_runs_cleanup_immediately_when_max_history_decreases(self):
-        db = _FakeSettingsDB({"max_history": 200, "mini_window_enabled": "true", "log_level": "INFO"})
+        db = _FakeSettingsDB(
+            {"max_history": 200, "mini_window_enabled": "true", "log_level": "INFO"}
+        )
         parent = _FakeSettingsParent()
-        dialog = SettingsDialog(parent, db, current_theme="dark", themes=FALLBACK_THEMES, max_history=200)
+        dialog = SettingsDialog(
+            parent, db, current_theme="dark", themes=FALLBACK_THEMES, max_history=200
+        )
         try:
             dialog.max_history_spin.setValue(120)
             dialog.save_settings()
@@ -1286,9 +1333,13 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         )
         window = _FakeResetWindow(db)
 
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes), mock.patch.object(
-            QMessageBox, "information"
-        ) as info_mock, mock.patch.object(QMessageBox, "warning") as warning_mock:
+        with (
+            mock.patch.object(
+                QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes
+            ),
+            mock.patch.object(QMessageBox, "information") as info_mock,
+            mock.patch.object(QMessageBox, "warning") as warning_mock,
+        ):
             legacy_main_src.MainWindow.reset_settings(cast(Any, window))
 
         self.assertEqual(db.values["theme"], "dark")
@@ -1326,9 +1377,13 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         )
         window = _FakeResetWindow(db, fail_hotkeys=True)
 
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes), mock.patch.object(
-            QMessageBox, "warning"
-        ) as warning_mock, mock.patch.object(QMessageBox, "information") as info_mock:
+        with (
+            mock.patch.object(
+                QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes
+            ),
+            mock.patch.object(QMessageBox, "warning") as warning_mock,
+            mock.patch.object(QMessageBox, "information") as info_mock,
+        ):
             legacy_main_src.MainWindow.reset_settings(cast(Any, window))
 
         self.assertEqual(db.values["theme"], "dark")
@@ -1360,7 +1415,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         self.assertEqual(window.table.clear_calls, 1)
         self.assertEqual(window.table.selected_via_click, [4])
 
-    def test_context_menu_selection_keeps_existing_multi_selection_for_clicked_row(self):
+    def test_context_menu_selection_keeps_existing_multi_selection_for_clicked_row(
+        self,
+    ):
         window = mock.Mock()
         window.table = _FakeContextTable(clicked_row=2, selected_rows=[1, 2])
 
@@ -1405,9 +1462,12 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             dialog.file_path.setText("sample.csv")
             dialog._set_format_hint("sample.csv")
             self.assertIn("CSV", dialog.format_hint.text())
-            with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes), mock.patch.object(
-                QMessageBox, "information"
-            ) as info_mock:
+            with (
+                mock.patch.object(
+                    QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes
+                ),
+                mock.patch.object(QMessageBox, "information") as info_mock,
+            ):
                 dialog.do_import()
             self.assertTrue(info_mock.called)
             summary = info_mock.call_args[0][2]
@@ -1433,10 +1493,13 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             dialog.format_json.setChecked(True)
             dialog.format_csv.setChecked(True)
             dialog.format_md.setChecked(False)
-            with mock.patch(
-                "PyQt6.QtWidgets.QFileDialog.getSaveFileName",
-                side_effect=[("out.json", "JSON"), ("out.csv", "CSV")],
-            ), mock.patch.object(QMessageBox, "information") as info_mock:
+            with (
+                mock.patch(
+                    "PyQt6.QtWidgets.QFileDialog.getSaveFileName",
+                    side_effect=[("out.json", "JSON"), ("out.csv", "CSV")],
+                ),
+                mock.patch.object(QMessageBox, "information") as info_mock,
+            ):
                 dialog.do_export()
             self.assertTrue(info_mock.called)
             summary = info_mock.call_args[0][2]
@@ -1482,7 +1545,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         try:
             dialog.name_input.setText("remove-foo")
             dialog.pattern_input.setText("foo")
-            dialog.action_combo.setCurrentIndex(dialog.action_combo.findData("custom_replace"))
+            dialog.action_combo.setCurrentIndex(
+                dialog.action_combo.findData("custom_replace")
+            )
             dialog.replacement_input.setText("")
             with mock.patch.object(dialog, "accept") as accept_mock:
                 dialog.save_rule()
@@ -1491,7 +1556,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         finally:
             dialog.close()
 
-    def test_apply_copy_rules_skips_empty_and_invalid_patterns_then_applies_custom_replace(self):
+    def test_apply_copy_rules_skips_empty_and_invalid_patterns_then_applies_custom_replace(
+        self,
+    ):
         window = mock.Mock()
         window._rules_cache_dirty = True
         window._rules_cache = None
@@ -1513,10 +1580,13 @@ class UiDialogsWidgetsTests(unittest.TestCase):
     def test_generate_qr_without_optional_dependency_warns_and_returns(self):
         window = mock.Mock()
 
-        with mock.patch.object(legacy_main_src, "HAS_QRCODE", False), mock.patch.object(
-            legacy_main_src.QMessageBox,
-            "warning",
-        ) as warning_mock:
+        with (
+            mock.patch.object(legacy_main_src, "HAS_QRCODE", False),
+            mock.patch.object(
+                legacy_main_src.QMessageBox,
+                "warning",
+            ) as warning_mock,
+        ):
             legacy_main_src.MainWindow.generate_qr(window)
 
         warning_mock.assert_called_once()
@@ -1562,14 +1632,22 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             window = FloatingMiniWindow(_FakeMiniFileDB(), parent=parent)
             clipboard = _FakeClipboardWriter()
             try:
-                with mock.patch("smartclipboard_app.ui.widgets.floating_mini_window.QApplication.clipboard", return_value=clipboard):
+                with mock.patch(
+                    "smartclipboard_app.ui.widgets.floating_mini_window.QApplication.clipboard",
+                    return_value=clipboard,
+                ):
                     item = QListWidgetItem("row")
                     item.setData(Qt.ItemDataRole.UserRole, 7)
                     window.on_item_double_clicked(item)
                 mime_data = clipboard.mimeData()
                 self.assertIsNotNone(mime_data)
-                restored_paths = [os.path.normcase(os.path.normpath(url.toLocalFile())) for url in mime_data.urls()]
-                self.assertEqual(restored_paths, [os.path.normcase(os.path.normpath(file_a))])
+                restored_paths = [
+                    os.path.normcase(os.path.normpath(url.toLocalFile()))
+                    for url in mime_data.urls()
+                ]
+                self.assertEqual(
+                    restored_paths, [os.path.normcase(os.path.normpath(file_a))]
+                )
                 self.assertTrue(parent.is_internal_copy)
             finally:
                 window.close()
@@ -1582,7 +1660,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         keyboard = _FakePasteKeyboard()
         _ImmediateTimer.reset()
 
-        paste_last_item_slot_impl(window, mock.Mock(), mock.Mock(), _ImmediateTimer, keyboard)
+        paste_last_item_slot_impl(
+            window, mock.Mock(), mock.Mock(), _ImmediateTimer, keyboard
+        )
 
         self.assertEqual(window.clipboard.text_value, "latest-normal")
         self.assertEqual(window.db.incremented, [11])
@@ -1605,7 +1685,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             keyboard = _FakePasteKeyboard()
             _ImmediateTimer.reset()
 
-            paste_last_item_slot_impl(window, mock.Mock(), mock.Mock(), _ImmediateTimer, keyboard)
+            paste_last_item_slot_impl(
+                window, mock.Mock(), mock.Mock(), _ImmediateTimer, keyboard
+            )
 
             self.assertIsNotNone(window.clipboard.mime_data)
             restored_paths = [
@@ -1614,7 +1696,10 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             ]
             self.assertEqual(
                 restored_paths,
-                [os.path.normcase(os.path.normpath(file_a)), os.path.normcase(os.path.normpath(file_b))],
+                [
+                    os.path.normcase(os.path.normpath(file_a)),
+                    os.path.normcase(os.path.normpath(file_b)),
+                ],
             )
             self.assertEqual(window.db.incremented, [20])
             self.assertTrue(window.is_internal_copy)
@@ -1628,7 +1713,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         keyboard = _FakePasteKeyboard()
         _ImmediateTimer.reset()
 
-        paste_last_item_slot_impl(window, mock.Mock(), mock.Mock(), _ImmediateTimer, keyboard)
+        paste_last_item_slot_impl(
+            window, mock.Mock(), mock.Mock(), _ImmediateTimer, keyboard
+        )
 
         self.assertIsNone(window.clipboard.mime_data)
         self.assertEqual(window.db.incremented, [])
@@ -1642,24 +1729,32 @@ class UiDialogsWidgetsTests(unittest.TestCase):
                 fh.write("alpha")
 
             window = _FakeMiniParent()
-            window.db = _FakeFilePasteLastDB(file_content_from_paths([file_a, missing_path]))
+            window.db = _FakeFilePasteLastDB(
+                file_content_from_paths([file_a, missing_path])
+            )
             window.clipboard = _FakeClipboardWriter()
             keyboard = _FakePasteKeyboard()
             _ImmediateTimer.reset()
 
-            paste_last_item_slot_impl(window, mock.Mock(), mock.Mock(), _ImmediateTimer, keyboard)
+            paste_last_item_slot_impl(
+                window, mock.Mock(), mock.Mock(), _ImmediateTimer, keyboard
+            )
 
             self.assertIsNotNone(window.clipboard.mime_data)
             restored_paths = [
                 os.path.normcase(os.path.normpath(url.toLocalFile()))
                 for url in cast(Any, window.clipboard.mime_data).urls()
             ]
-            self.assertEqual(restored_paths, [os.path.normcase(os.path.normpath(file_a))])
+            self.assertEqual(
+                restored_paths, [os.path.normcase(os.path.normpath(file_a))]
+            )
             self.assertEqual(window.db.incremented, [20])
             self.assertEqual(keyboard.sent, ["ctrl+v"])
 
     def test_process_clipboard_prefers_file_urls_over_image_payload(self):
-        window = _FakeClipboardRuntimeWindow(_FakeMimeData(has_urls=True, has_image=True, has_text=True))
+        window = _FakeClipboardRuntimeWindow(
+            _FakeMimeData(has_urls=True, has_image=True, has_text=True)
+        )
 
         with mock.patch(
             "smartclipboard_app.ui.mainwindow_parts.clipboard_runtime_ops.process_file_clipboard_impl",
@@ -1672,7 +1767,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         self.assertEqual(window.text_calls, 0)
 
     def test_process_clipboard_falls_back_to_image_when_urls_do_not_restore_files(self):
-        window = _FakeClipboardRuntimeWindow(_FakeMimeData(has_urls=True, has_image=True, has_text=True))
+        window = _FakeClipboardRuntimeWindow(
+            _FakeMimeData(has_urls=True, has_image=True, has_text=True)
+        )
 
         with mock.patch(
             "smartclipboard_app.ui.mainwindow_parts.clipboard_runtime_ops.process_file_clipboard_impl",
@@ -1685,7 +1782,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         self.assertEqual(window.text_calls, 0)
 
     def test_process_clipboard_skips_scheduled_work_when_privacy_enabled(self):
-        window = _FakeClipboardRuntimeWindow(_FakeMimeData(has_urls=True, has_image=True, has_text=True))
+        window = _FakeClipboardRuntimeWindow(
+            _FakeMimeData(has_urls=True, has_image=True, has_text=True)
+        )
         window.is_privacy_mode = True
 
         with mock.patch(
@@ -1702,7 +1801,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         window = _FakeTextCaptureWindow(max_bytes=8)
         mime_data = _FakeTextMimeData("0123456789")
 
-        with mock.patch("smartclipboard_app.features.clipboard.pipeline.ToastNotification.show_toast") as toast_mock:
+        with mock.patch(
+            "smartclipboard_app.features.clipboard.pipeline.ToastNotification.show_toast"
+        ) as toast_mock:
             process_text_clipboard_impl(window, mime_data, mock.Mock())
 
         self.assertEqual(window.db.added, [])
@@ -1721,13 +1822,24 @@ class UiDialogsWidgetsTests(unittest.TestCase):
                 window = _FakeActionProcessWindow(
                     db,
                     [
-                        ("format_phone", {"type": "replace_text", "text": "010-1234-5678", "formatted": "010-1234-5678"}),
+                        (
+                            "format_phone",
+                            {
+                                "type": "replace_text",
+                                "text": "010-1234-5678",
+                                "formatted": "010-1234-5678",
+                            },
+                        ),
                     ],
                 )
 
-                process_actions_impl(window, "01012345678", item_id, mock.Mock(), mock.Mock())
+                process_actions_impl(
+                    window, "01012345678", item_id, mock.Mock(), mock.Mock()
+                )
 
-                self.assertEqual(db.get_content(item_id), ("010-1234-5678", None, "TEXT"))
+                self.assertEqual(
+                    db.get_content(item_id), ("010-1234-5678", None, "TEXT")
+                )
                 self.assertEqual(window.clipboard.text_value, "010-1234-5678")
                 self.assertTrue(window.is_internal_copy)
             finally:
@@ -1763,7 +1875,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
                     ],
                 )
 
-                process_actions_impl(window, "needs normalization", source_id, mock.Mock(), mock.Mock())
+                process_actions_impl(
+                    window, "needs normalization", source_id, mock.Mock(), mock.Mock()
+                )
 
                 with db.lock:
                     cursor = db.conn.cursor()
@@ -1838,7 +1952,17 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             window = _FakePopulateWindow()
             populate_table_impl(
                 window,
-                [(1, file_content_from_paths([file_a, missing_path]), "FILE", "2026-04-01 10:00:00", 0, 0, 0)],
+                [
+                    (
+                        1,
+                        file_content_from_paths([file_a, missing_path]),
+                        "FILE",
+                        "2026-04-01 10:00:00",
+                        0,
+                        0,
+                        0,
+                    )
+                ],
                 {
                     "primary": "#3366ff",
                     "text_secondary": "#888888",
@@ -1863,7 +1987,17 @@ class UiDialogsWidgetsTests(unittest.TestCase):
                 fh.write("note")
 
             db = _FakeMiniListDB(
-                [(1, file_content_from_paths([file_a, missing_path]), "FILE", "2026-04-01 10:00:00", 0, 0, 0)]
+                [
+                    (
+                        1,
+                        file_content_from_paths([file_a, missing_path]),
+                        "FILE",
+                        "2026-04-01 10:00:00",
+                        0,
+                        0,
+                        0,
+                    )
+                ]
             )
             parent = _FakeMiniParent()
             window = FloatingMiniWindow(db, parent=parent)
@@ -1927,8 +2061,12 @@ class UiDialogsWidgetsTests(unittest.TestCase):
     def test_startup_hotkey_failure_emits_visible_notifications(self):
         window = _FakeStartupHotkeyWindow()
 
-        with mock.patch.object(legacy_main_src.ToastNotification, "show_toast") as toast_mock:
-            ok = legacy_main_src.MainWindow.register_hotkeys_at_startup(cast(Any, window))
+        with mock.patch.object(
+            legacy_main_src.ToastNotification, "show_toast"
+        ) as toast_mock:
+            ok = legacy_main_src.MainWindow.register_hotkeys_at_startup(
+                cast(Any, window)
+            )
 
         self.assertFalse(ok)
         self.assertEqual(window.register_calls, 1)
@@ -1936,7 +2074,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         self.assertEqual(len(window.tray_icon.messages), 1)
         self.assertTrue(toast_mock.called)
 
-    def test_secure_vault_copy_button_uses_latest_encrypted_payload_after_password_change(self):
+    def test_secure_vault_copy_button_uses_latest_encrypted_payload_after_password_change(
+        self,
+    ):
         parent = _FakeMiniParent()
         db = _PasswordRotatingVaultDB()
         manager = _PasswordRotatingVaultManager(db)
@@ -1944,18 +2084,33 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         clipboard = _FakeClipboardWriter()
         try:
             clipboard.setText("")
-            with mock.patch("smartclipboard_app.ui.dialogs.secure_vault.QApplication.clipboard", return_value=clipboard):
+            with mock.patch(
+                "smartclipboard_app.ui.dialogs.secure_vault.QApplication.clipboard",
+                return_value=clipboard,
+            ):
                 button_widget = dialog.table.cellWidget(0, 2)
                 self.assertIsNotNone(button_widget)
                 button_widget = cast(Any, button_widget)
-                copy_buttons = [btn for btn in button_widget.findChildren(QPushButton) if btn.toolTip() == "복호화하여 복사"]
+                copy_buttons = [
+                    btn
+                    for btn in button_widget.findChildren(QPushButton)
+                    if btn.toolTip() == "복호화하여 복사"
+                ]
                 old_copy_button = copy_buttons[0]
 
-                with mock.patch(
-                    "PyQt6.QtWidgets.QInputDialog.getText",
-                    side_effect=[("old-pass", True), ("new-pass!1", True), ("new-pass!1", True)],
-                ), mock.patch("PyQt6.QtWidgets.QMessageBox.information"), mock.patch(
-                    "smartclipboard_app.ui.dialogs.secure_vault.QTimer.singleShot"
+                with (
+                    mock.patch(
+                        "PyQt6.QtWidgets.QInputDialog.getText",
+                        side_effect=[
+                            ("old-pass", True),
+                            ("new-pass!1", True),
+                            ("new-pass!1", True),
+                        ],
+                    ),
+                    mock.patch("PyQt6.QtWidgets.QMessageBox.information"),
+                    mock.patch(
+                        "smartclipboard_app.ui.dialogs.secure_vault.QTimer.singleShot"
+                    ),
                 ):
                     dialog.change_master_password()
                     old_copy_button.click()
@@ -1973,8 +2128,11 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         try:
             self.assertFalse(dialog.btn_reset.isHidden())
             self.assertIn("손상", dialog.status_label.text())
-            with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes), mock.patch.object(
-                QMessageBox, "information"
+            with (
+                mock.patch.object(
+                    QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes
+                ),
+                mock.patch.object(QMessageBox, "information"),
             ):
                 dialog.reset_vault()
             self.assertEqual(manager.reset_calls, 1)
@@ -1998,7 +2156,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
     def test_dragdrop_helper_updates_pin_order_without_qt_name_error(self):
         window = _FakeDragWindow()
         event = _FakeDragEvent()
-        with mock.patch("smartclipboard_app.ui.mainwindow_parts.ui_dragdrop_ops.QTimer.singleShot") as single_shot:
+        with mock.patch(
+            "smartclipboard_app.ui.mainwindow_parts.ui_dragdrop_ops.QTimer.singleShot"
+        ) as single_shot:
             result = handle_drop_event_body(window, event, {}, mock.Mock())
 
         self.assertTrue(result)
@@ -2055,7 +2215,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         dialog = CollectionManagerDialog(parent, db)
         try:
             dialog.table.selectRow(0)
-            with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            with mock.patch.object(
+                QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes
+            ):
                 dialog.delete_collection()
             self.assertEqual(db.deleted, [10])
             self.assertEqual(parent.refresh_calls, 1)
@@ -2069,23 +2231,35 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         dialog = SecureVaultDialog(parent, _FakeVaultDB(), _FakeVaultManager())
         clipboard = _FakeClipboardWriter()
         try:
-            with mock.patch("smartclipboard_app.ui.dialogs.secure_vault.QApplication.clipboard", return_value=clipboard):
-                with mock.patch("smartclipboard_app.ui.dialogs.secure_vault.QTimer.singleShot") as single_shot:
+            with mock.patch(
+                "smartclipboard_app.ui.dialogs.secure_vault.QApplication.clipboard",
+                return_value=clipboard,
+            ):
+                with mock.patch(
+                    "smartclipboard_app.ui.dialogs.secure_vault.QTimer.singleShot"
+                ) as single_shot:
                     dialog.copy_item(1, b"encrypted")
                 single_shot.assert_called_once()
                 self.assertEqual(single_shot.call_args[0][0], 30000)
-                self.assertEqual(getattr(parent, "_vault_clipboard_expected_text", None), "vault-secret")
+                self.assertEqual(
+                    getattr(parent, "_vault_clipboard_expected_text", None),
+                    "vault-secret",
+                )
 
                 clipboard.setText("different-text")
                 dialog._clear_clipboard_if_unchanged("vault-secret")
                 self.assertEqual(clipboard.text(), "different-text")
-                self.assertIsNone(getattr(parent, "_vault_clipboard_expected_text", None))
+                self.assertIsNone(
+                    getattr(parent, "_vault_clipboard_expected_text", None)
+                )
 
                 clipboard.setText("vault-secret")
                 setattr(parent, "_vault_clipboard_expected_text", "vault-secret")  # noqa: B010 - fake has no such attr; direct assignment trips pyright
                 dialog._clear_clipboard_if_unchanged("vault-secret")
                 self.assertEqual(clipboard.text(), "")
-                self.assertIsNone(getattr(parent, "_vault_clipboard_expected_text", None))
+                self.assertIsNone(
+                    getattr(parent, "_vault_clipboard_expected_text", None)
+                )
         finally:
             dialog.close()
             parent.close()
@@ -2118,8 +2292,12 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         self.assertTrue(window.db.closed)
         self.assertIsNone(window._vault_clipboard_expected_text)
 
-    def test_run_periodic_cleanup_refreshes_visible_window_when_history_rows_deleted(self):
-        window = _FakeCleanupWindow(_FakeCleanupDB(expired_count=0, history_deleted=2), visible=True)
+    def test_run_periodic_cleanup_refreshes_visible_window_when_history_rows_deleted(
+        self,
+    ):
+        window = _FakeCleanupWindow(
+            _FakeCleanupDB(expired_count=0, history_deleted=2), visible=True
+        )
 
         run_periodic_cleanup_impl(window, mock.Mock())
 
@@ -2127,8 +2305,12 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         self.assertEqual(window.status_calls, 1)
         self.assertFalse(window.is_data_dirty)
 
-    def test_run_periodic_cleanup_marks_hidden_window_dirty_when_history_rows_deleted(self):
-        window = _FakeCleanupWindow(_FakeCleanupDB(expired_count=0, history_deleted=1), visible=False)
+    def test_run_periodic_cleanup_marks_hidden_window_dirty_when_history_rows_deleted(
+        self,
+    ):
+        window = _FakeCleanupWindow(
+            _FakeCleanupDB(expired_count=0, history_deleted=1), visible=False
+        )
 
         run_periodic_cleanup_impl(window, mock.Mock())
 
@@ -2137,7 +2319,9 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         self.assertTrue(window.is_data_dirty)
 
     def test_restore_data_failure_reuses_runtime_db_path(self):
-        current_db = _FakeRestoreDB(db_file="D:/runtime/custom.db", app_dir="D:/runtime")
+        current_db = _FakeRestoreDB(
+            db_file="D:/runtime/custom.db", app_dir="D:/runtime"
+        )
         current_action_manager = _FakeRestoreActionManager()
         new_db = _FakeRestoreDB(db_file=current_db.db_file, app_dir=current_db.app_dir)
         new_action_manager = _FakeRestoreActionManager()
@@ -2148,52 +2332,65 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         window.action_manager = current_action_manager
         window.on_action_completed = object()
 
-        with mock.patch.object(
-            legacy_main_src.QMessageBox,
-            "warning",
-            return_value=QMessageBox.StandardButton.Yes,
-        ), mock.patch.object(
-            legacy_main_src.QFileDialog,
-            "getOpenFileName",
-            return_value=("backup.db", "SQLite DB Files (*.db)"),
-        ), mock.patch.object(
-            legacy_main_src.QMessageBox,
-            "critical",
-        ) as critical_mock, mock.patch.object(
-            legacy_main_src,
-            "ClipboardDB",
-            return_value=new_db,
-        ) as db_ctor, mock.patch.object(
-            legacy_main_src,
-            "SecureVaultManager",
-            return_value=new_vault_manager,
-        ), mock.patch.object(
-            legacy_main_src,
-            "ClipboardActionManager",
-            return_value=new_action_manager,
-        ), mock.patch.object(
-            legacy_main_src,
-            "ExportImportManager",
-            return_value=new_export_manager,
-        ), mock.patch.object(
-            legacy_main_src,
-            "validate_restore_database",
-            return_value=(True, None),
-        ), mock.patch.object(
-            legacy_main_src,
-            "create_pre_restore_backup",
-            return_value="D:/runtime/backups/pre_restore.db",
-        ), mock.patch.object(
-            legacy_main_src,
-            "replace_database_from_backup",
-            side_effect=RuntimeError("copy failed"),
+        with (
+            mock.patch.object(
+                legacy_main_src.QMessageBox,
+                "warning",
+                return_value=QMessageBox.StandardButton.Yes,
+            ),
+            mock.patch.object(
+                legacy_main_src.QFileDialog,
+                "getOpenFileName",
+                return_value=("backup.db", "SQLite DB Files (*.db)"),
+            ),
+            mock.patch.object(
+                legacy_main_src.QMessageBox,
+                "critical",
+            ) as critical_mock,
+            mock.patch.object(
+                legacy_main_src,
+                "ClipboardDB",
+                return_value=new_db,
+            ) as db_ctor,
+            mock.patch.object(
+                legacy_main_src,
+                "SecureVaultManager",
+                return_value=new_vault_manager,
+            ),
+            mock.patch.object(
+                legacy_main_src,
+                "ClipboardActionManager",
+                return_value=new_action_manager,
+            ),
+            mock.patch.object(
+                legacy_main_src,
+                "ExportImportManager",
+                return_value=new_export_manager,
+            ),
+            mock.patch.object(
+                legacy_main_src,
+                "validate_restore_database",
+                return_value=(True, None),
+            ),
+            mock.patch.object(
+                legacy_main_src,
+                "create_pre_restore_backup",
+                return_value="D:/runtime/backups/pre_restore.db",
+            ),
+            mock.patch.object(
+                legacy_main_src,
+                "replace_database_from_backup",
+                side_effect=RuntimeError("copy failed"),
+            ),
         ):
             legacy_main_src.MainWindow.restore_data(window)
 
         self.assertTrue(current_db.closed)
         self.assertEqual(current_action_manager.shutdown_calls, 1)
         self.assertEqual(current_action_manager.action_completed.disconnect_calls, 1)
-        db_ctor.assert_called_once_with(db_file="D:/runtime/custom.db", app_dir="D:/runtime")
+        db_ctor.assert_called_once_with(
+            db_file="D:/runtime/custom.db", app_dir="D:/runtime"
+        )
         self.assertIs(window.db, new_db)
         self.assertIs(window.vault_manager, new_vault_manager)
         self.assertIs(window.action_manager, new_action_manager)
@@ -2215,31 +2412,39 @@ class UiDialogsWidgetsTests(unittest.TestCase):
             tmpdir.cleanup()
 
     def test_restore_data_rejects_invalid_database_before_shutdown(self):
-        current_db = _FakeRestoreDB(db_file="D:/runtime/custom.db", app_dir="D:/runtime")
+        current_db = _FakeRestoreDB(
+            db_file="D:/runtime/custom.db", app_dir="D:/runtime"
+        )
         current_action_manager = _FakeRestoreActionManager()
         window = mock.Mock()
         window.db = current_db
         window.action_manager = current_action_manager
 
-        with mock.patch.object(
-            legacy_main_src.QMessageBox,
-            "warning",
-            return_value=QMessageBox.StandardButton.Yes,
-        ), mock.patch.object(
-            legacy_main_src.QFileDialog,
-            "getOpenFileName",
-            return_value=("invalid.db", "SQLite DB Files (*.db)"),
-        ), mock.patch.object(
-            legacy_main_src.QMessageBox,
-            "critical",
-        ) as critical_mock, mock.patch.object(
-            legacy_main_src,
-            "validate_restore_database",
-            return_value=(False, "missing required table: history"),
-        ), mock.patch.object(
-            legacy_main_src,
-            "create_pre_restore_backup",
-        ) as backup_mock:
+        with (
+            mock.patch.object(
+                legacy_main_src.QMessageBox,
+                "warning",
+                return_value=QMessageBox.StandardButton.Yes,
+            ),
+            mock.patch.object(
+                legacy_main_src.QFileDialog,
+                "getOpenFileName",
+                return_value=("invalid.db", "SQLite DB Files (*.db)"),
+            ),
+            mock.patch.object(
+                legacy_main_src.QMessageBox,
+                "critical",
+            ) as critical_mock,
+            mock.patch.object(
+                legacy_main_src,
+                "validate_restore_database",
+                return_value=(False, "missing required table: history"),
+            ),
+            mock.patch.object(
+                legacy_main_src,
+                "create_pre_restore_backup",
+            ) as backup_mock,
+        ):
             legacy_main_src.MainWindow.restore_data(window)
 
         self.assertFalse(current_db.closed)
@@ -2248,35 +2453,47 @@ class UiDialogsWidgetsTests(unittest.TestCase):
         self.assertTrue(critical_mock.called)
 
     def test_restore_data_allows_minimal_database_only_after_warning(self):
-        current_db = _FakeRestoreDB(db_file="D:/runtime/custom.db", app_dir="D:/runtime")
+        current_db = _FakeRestoreDB(
+            db_file="D:/runtime/custom.db", app_dir="D:/runtime"
+        )
         current_action_manager = _FakeRestoreActionManager()
         window = mock.Mock()
         window.db = current_db
         window.action_manager = current_action_manager
         window.on_action_completed = object()
 
-        with mock.patch.object(
-            legacy_main_src.QMessageBox,
-            "warning",
-            side_effect=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Yes],
-        ) as warning_mock, mock.patch.object(
-            legacy_main_src.QFileDialog,
-            "getOpenFileName",
-            return_value=("minimal.db", "SQLite DB Files (*.db)"),
-        ), mock.patch.object(
-            legacy_main_src,
-            "validate_restore_database",
-            side_effect=[(False, "missing required table: snippets"), (True, None)],
-        ) as validate_mock, mock.patch.object(
-            legacy_main_src,
-            "create_pre_restore_backup",
-            return_value="D:/runtime/backups/pre_restore.db",
-        ), mock.patch.object(
-            legacy_main_src,
-            "replace_database_from_backup",
-        ) as replace_mock, mock.patch.object(
-            legacy_main_src.QMessageBox,
-            "information",
+        with (
+            mock.patch.object(
+                legacy_main_src.QMessageBox,
+                "warning",
+                side_effect=[
+                    QMessageBox.StandardButton.Yes,
+                    QMessageBox.StandardButton.Yes,
+                ],
+            ) as warning_mock,
+            mock.patch.object(
+                legacy_main_src.QFileDialog,
+                "getOpenFileName",
+                return_value=("minimal.db", "SQLite DB Files (*.db)"),
+            ),
+            mock.patch.object(
+                legacy_main_src,
+                "validate_restore_database",
+                side_effect=[(False, "missing required table: snippets"), (True, None)],
+            ) as validate_mock,
+            mock.patch.object(
+                legacy_main_src,
+                "create_pre_restore_backup",
+                return_value="D:/runtime/backups/pre_restore.db",
+            ),
+            mock.patch.object(
+                legacy_main_src,
+                "replace_database_from_backup",
+            ) as replace_mock,
+            mock.patch.object(
+                legacy_main_src.QMessageBox,
+                "information",
+            ),
         ):
             legacy_main_src.MainWindow.restore_data(window)
 

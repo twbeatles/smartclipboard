@@ -15,9 +15,7 @@ class BootstrapSmokeTests(unittest.TestCase):
     def test_smoke_writes_marker_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             marker = Path(tmp) / "smoke.txt"
-            code = run(
-                ["SmartClipboard", "--smoke", "--smoke-file", str(marker)]
-            )
+            code = run(["SmartClipboard", "--smoke", "--smoke-file", str(marker)])
             self.assertEqual(code, 0)
             self.assertEqual(
                 marker.read_text(encoding="utf-8").strip(),

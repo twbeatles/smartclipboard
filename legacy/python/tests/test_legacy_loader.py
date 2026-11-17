@@ -53,7 +53,10 @@ class LegacyLoaderTests(unittest.TestCase):
         try:
             manifest = json.loads(original_manifest)
             manifest["source_sha256"] = "0" * 64
-            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            manifest_path.write_text(
+                json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
             module = self._reload_legacy_main("payload")
         finally:
             manifest_path.write_text(original_manifest, encoding="utf-8")
@@ -69,7 +72,10 @@ class LegacyLoaderTests(unittest.TestCase):
         try:
             manifest = json.loads(original_manifest)
             manifest["payload_sha256"] = "0" * 64
-            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            manifest_path.write_text(
+                json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
             module = self._reload_legacy_main("payload")
         finally:
             manifest_path.write_text(original_manifest, encoding="utf-8")

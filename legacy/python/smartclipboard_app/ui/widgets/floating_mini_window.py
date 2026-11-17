@@ -43,7 +43,14 @@ FALLBACK_THEMES = {
     }
 }
 FALLBACK_GLASS_STYLES = {"dark": {"glass_bg": "rgba(22, 33, 62, 0.85)"}}
-FALLBACK_TYPE_ICONS = {"TEXT": "📝", "LINK": "🔗", "IMAGE": "🖼️", "CODE": "💻", "COLOR": "🎨", "FILE": "📎"}
+FALLBACK_TYPE_ICONS = {
+    "TEXT": "📝",
+    "LINK": "🔗",
+    "IMAGE": "🖼️",
+    "CODE": "💻",
+    "COLOR": "🎨",
+    "FILE": "📎",
+}
 
 
 class _MiniParent(Protocol):
@@ -59,7 +66,11 @@ class _KeyboardSender(Protocol):
 
 
 def _mini_parent(value: object | None) -> _MiniParent | None:
-    if value is not None and hasattr(value, "show") and hasattr(value, "activateWindow"):
+    if (
+        value is not None
+        and hasattr(value, "show")
+        and hasattr(value, "activateWindow")
+    ):
         return cast(_MiniParent, value)
     return None
 
@@ -88,7 +99,11 @@ class FloatingMiniWindow(QWidget):
         self.logger = logger_ or logger
         self.keyboard = cast(_KeyboardSender | None, keyboard_module)
         self.setWindowTitle("📋 빠른 클립보드")
-        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+        )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setMinimumSize(280, 350)
         self.resize(300, 400)
@@ -222,9 +237,13 @@ class FloatingMiniWindow(QWidget):
             icon = self.type_icons.get(ptype, "📝")
             pin_mark = "📌 " if pinned else ""
             if ptype == "FILE":
-                display = describe_file_paths_with_status(file_paths_from_content(content))
+                display = describe_file_paths_with_status(
+                    file_paths_from_content(content)
+                )
             else:
-                display = content.replace("\n", " ")[:35] + ("..." if len(content) > 35 else "")
+                display = content.replace("\n", " ")[:35] + (
+                    "..." if len(content) > 35 else ""
+                )
             item = QListWidgetItem(f"{pin_mark}{icon} {display}")
             item.setData(Qt.ItemDataRole.UserRole, pid)
             if ptype == "FILE":
@@ -251,7 +270,9 @@ class FloatingMiniWindow(QWidget):
                     pixmap.loadFromData(blob)
                     clipboard.setPixmap(pixmap)
                 elif ptype == "FILE":
-                    restore_result = restore_file_clipboard(self.parent_window, clipboard, file_paths_from_content(content))
+                    restore_result = restore_file_clipboard(
+                        self.parent_window, clipboard, file_paths_from_content(content)
+                    )
                     if not restore_result["applied"]:
                         return
                     if restore_result["missing_paths"]:
@@ -284,11 +305,17 @@ class FloatingMiniWindow(QWidget):
 
     def mousePressEvent(self, a0: QMouseEvent | None) -> None:
         if a0 is not None and a0.button() == Qt.MouseButton.LeftButton:
-            self.drag_pos = a0.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            self.drag_pos = (
+                a0.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            )
             a0.accept()
 
     def mouseMoveEvent(self, a0: QMouseEvent | None) -> None:
-        if a0 is not None and a0.buttons() == Qt.MouseButton.LeftButton and self.drag_pos is not None:
+        if (
+            a0 is not None
+            and a0.buttons() == Qt.MouseButton.LeftButton
+            and self.drag_pos is not None
+        ):
             self.move(a0.globalPosition().toPoint() - self.drag_pos)
             a0.accept()
 
@@ -297,4 +324,9 @@ class FloatingMiniWindow(QWidget):
         self.load_items()
 
 
-__all__ = ["FloatingMiniWindow", "FALLBACK_THEMES", "FALLBACK_GLASS_STYLES", "FALLBACK_TYPE_ICONS"]
+__all__ = [
+    "FloatingMiniWindow",
+    "FALLBACK_THEMES",
+    "FALLBACK_GLASS_STYLES",
+    "FALLBACK_TYPE_ICONS",
+]

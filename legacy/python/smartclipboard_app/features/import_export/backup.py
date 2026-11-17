@@ -20,7 +20,14 @@ FULL_RESTORE_COLUMNS = {
     "copy_rules": {"id", "name", "pattern", "action"},
     "secure_vault": {"id", "encrypted_content", "label"},
     "clipboard_actions": {"id", "name", "pattern", "action_type"},
-    "deleted_history": {"id", "content", "image_data", "type", "deleted_at", "expires_at"},
+    "deleted_history": {
+        "id",
+        "content",
+        "image_data",
+        "type",
+        "deleted_at",
+        "expires_at",
+    },
     "collections": {"id", "name"},
 }
 
@@ -61,7 +68,9 @@ def create_pre_restore_backup(db) -> str:
     return backup_path
 
 
-def _validate_table_columns(cursor, required_columns: dict[str, set[str]]) -> str | None:
+def _validate_table_columns(
+    cursor, required_columns: dict[str, set[str]]
+) -> str | None:
     for table_name, columns in required_columns.items():
         cursor.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
@@ -90,7 +99,11 @@ def inspect_restore_database(path: str) -> tuple[bool, str | None, str]:
             cursor.execute("PRAGMA integrity_check")
             integrity = cursor.fetchone()
             if not integrity or str(integrity[0]).lower() != "ok":
-                return False, f"sqlite integrity_check failed: {integrity[0] if integrity else 'no result'}", "invalid"
+                return (
+                    False,
+                    f"sqlite integrity_check failed: {integrity[0] if integrity else 'no result'}",
+                    "invalid",
+                )
 
             minimal_error = _validate_table_columns(cursor, MINIMAL_RESTORE_COLUMNS)
             if minimal_error:

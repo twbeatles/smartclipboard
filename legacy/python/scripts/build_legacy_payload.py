@@ -28,7 +28,9 @@ from smartclipboard_app.legacy_payload import (
 
 def build_payload(src_path: Path, out_path: Path) -> int:
     src_text = src_path.read_text(encoding="utf-8-sig")
-    code = compile(src_text, filename=str(src_path).replace("\\", "/"), mode="exec", optimize=2)
+    code = compile(
+        src_text, filename=str(src_path).replace("\\", "/"), mode="exec", optimize=2
+    )
     payload = marshal.dumps(code)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -45,20 +47,33 @@ def smoke_import_payload() -> None:
     module = importlib.import_module("smartclipboard_app.legacy_main")
     module = importlib.reload(module)
     if getattr(module, "LEGACY_IMPL_ACTIVE", None) != "payload":
-        reason = getattr(module, "LEGACY_IMPL_FALLBACK_REASON", None) or "unknown payload fallback reason"
-        raise RuntimeError(f"payload smoke import did not stay in payload mode: {reason}")
+        reason = (
+            getattr(module, "LEGACY_IMPL_FALLBACK_REASON", None)
+            or "unknown payload fallback reason"
+        )
+        raise RuntimeError(
+            f"payload smoke import did not stay in payload mode: {reason}"
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build legacy_main_payload.marshal from legacy_main_src.py")
+    parser = argparse.ArgumentParser(
+        description="Build legacy_main_payload.marshal from legacy_main_src.py"
+    )
     parser.add_argument("--src", default="smartclipboard_app/legacy_main_src.py")
-    parser.add_argument("--out", default="smartclipboard_app/legacy_main_payload.marshal")
+    parser.add_argument(
+        "--out", default="smartclipboard_app/legacy_main_payload.marshal"
+    )
     parser.add_argument(
         "--manifest-out",
         default="",
         help=f"Sidecar manifest output path (default: alongside payload as {DEFAULT_MANIFEST_FILENAME})",
     )
-    parser.add_argument("--smoke-import", action="store_true", help="Import legacy_main in payload mode after build")
+    parser.add_argument(
+        "--smoke-import",
+        action="store_true",
+        help="Import legacy_main in payload mode after build",
+    )
     parser.add_argument(
         "--smoke-import-only",
         action="store_true",
@@ -68,7 +83,11 @@ def main(argv: list[str] | None = None) -> int:
 
     src_path = Path(args.src)
     out_path = Path(args.out)
-    manifest_path = Path(args.manifest_out) if args.manifest_out else out_path.with_name(DEFAULT_MANIFEST_FILENAME)
+    manifest_path = (
+        Path(args.manifest_out)
+        if args.manifest_out
+        else out_path.with_name(DEFAULT_MANIFEST_FILENAME)
+    )
 
     if not src_path.exists():
         print(f"error: missing source: {src_path}", file=sys.stderr)
@@ -76,9 +95,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.smoke_import_only:
         size = build_payload(src_path, out_path)
-        manifest = write_payload_manifest(manifest_path=manifest_path, src_path=src_path, payload_path=out_path)
+        manifest = write_payload_manifest(
+            manifest_path=manifest_path, src_path=src_path, payload_path=out_path
+        )
         print(f"built: {out_path} ({size} bytes)")
-        print(f"manifest: {manifest_path} (python {manifest['python_minor']}, sha256 {manifest['source_sha256'][:12]}...)")
+        print(
+            f"manifest: {manifest_path} (python {manifest['python_minor']}, sha256 {manifest['source_sha256'][:12]}...)"
+        )
     else:
         if not out_path.exists():
             print(f"error: missing payload: {out_path}", file=sys.stderr)
@@ -87,12 +110,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: missing payload manifest: {manifest_path}", file=sys.stderr)
             return 2
         manifest = load_payload_manifest(manifest_path)
-        ok, reason = validate_payload_manifest(manifest, src_path=src_path, payload_path=out_path)
+        ok, reason = validate_payload_manifest(
+            manifest, src_path=src_path, payload_path=out_path
+        )
         if not ok:
-            print(f"error: payload manifest validation failed: {reason}", file=sys.stderr)
+            print(
+                f"error: payload manifest validation failed: {reason}", file=sys.stderr
+            )
             return 2
         print(f"validated: {out_path}")
-        print(f"manifest: {manifest_path} (python {manifest['python_minor']}, sha256 {manifest['source_sha256'][:12]}...)")
+        print(
+            f"manifest: {manifest_path} (python {manifest['python_minor']}, sha256 {manifest['source_sha256'][:12]}...)"
+        )
 
     if args.smoke_import or args.smoke_import_only:
         smoke_import_payload()

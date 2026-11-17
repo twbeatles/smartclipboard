@@ -45,7 +45,9 @@ def context_from_item(db, item_id) -> ActionContext | None:
     if not data:
         return None
     content, _blob, stored_type = data
-    tags, note, url_title = _history_fields(db, int(item_id)) if item_id is not None else ("", "", "")
+    tags, note, url_title = (
+        _history_fields(db, int(item_id)) if item_id is not None else ("", "", "")
+    )
     file_paths = ()
     if stored_type == "FILE":
         file_paths = tuple(file_paths_from_content(content or ""))
@@ -111,14 +113,25 @@ def _write_back_selected_item(window, context: ActionContext, new_text: str) -> 
 
 def apply_result(window, result: ActionResult, context: ActionContext) -> None:
     if result.kind == "error":
-        ToastNotification.show_toast(window, result.value, duration=2500, toast_type="warning")
+        ToastNotification.show_toast(
+            window, result.value, duration=2500, toast_type="warning"
+        )
         return
     if result.kind == "info" and (result.metadata or {}).get("async") == "fetch_title":
-        start_fetch_title(window, context, str(result.metadata.get("url") or context.url or ""))
+        start_fetch_title(
+            window, context, str(result.metadata.get("url") or context.url or "")
+        )
         return
     if result.kind in {"url"} and (result.metadata or {}).get("open_browser"):
-        if context.is_sensitive and not str(result.value).startswith("https://www.google.com/search"):
-            ToastNotification.show_toast(window, "민감한 항목의 외부 열기는 건너뜁니다.", duration=2500, toast_type="warning")
+        if context.is_sensitive and not str(result.value).startswith(
+            "https://www.google.com/search"
+        ):
+            ToastNotification.show_toast(
+                window,
+                "민감한 항목의 외부 열기는 건너뜁니다.",
+                duration=2500,
+                toast_type="warning",
+            )
             return
         if (result.metadata or {}).get("confirm_open"):
             from PyQt6.QtWidgets import QMessageBox
@@ -133,7 +146,9 @@ def apply_result(window, result: ActionResult, context: ActionContext) -> None:
             if reply != QMessageBox.StandardButton.Yes:
                 return
         webbrowser.open(result.value)
-        ToastNotification.show_toast(window, "브라우저에서 열었습니다.", duration=2000, toast_type="info")
+        ToastNotification.show_toast(
+            window, "브라우저에서 열었습니다.", duration=2000, toast_type="info"
+        )
         return
     if result.copy_to_clipboard and result.kind in {"text", "url", "info"}:
         clipboard = getattr(window, "clipboard", None)
@@ -142,7 +157,12 @@ def apply_result(window, result: ActionResult, context: ActionContext) -> None:
             clipboard.setText(result.value)
             if not (result.metadata or {}).get("skip_writeback"):
                 _write_back_selected_item(window, context, result.value)
-        ToastNotification.show_toast(window, f"✅ {result.title or '작업'} 결과가 복사되었습니다.", duration=2000, toast_type="success")
+        ToastNotification.show_toast(
+            window,
+            f"✅ {result.title or '작업'} 결과가 복사되었습니다.",
+            duration=2000,
+            toast_type="success",
+        )
 
 
 def _disconnect_title_worker(window) -> None:
@@ -161,7 +181,9 @@ def start_fetch_title(window, context: ActionContext, url: str) -> None:
     if _palette_is_shutting_down(window) or not _db_is_available(window):
         return
     if not url:
-        ToastNotification.show_toast(window, "URL을 찾지 못했습니다.", duration=2000, toast_type="warning")
+        ToastNotification.show_toast(
+            window, "URL을 찾지 못했습니다.", duration=2000, toast_type="warning"
+        )
         return
     is_safe, reason = validate_title_fetch_url(url)
     if not is_safe:
@@ -170,7 +192,9 @@ def start_fetch_title(window, context: ActionContext, url: str) -> None:
             if is_blocked_title_fetch_reason(reason)
             else "URL 제목을 가져오기 전에 주소 검증에 실패했습니다."
         )
-        ToastNotification.show_toast(window, message, duration=2500, toast_type="warning")
+        ToastNotification.show_toast(
+            window, message, duration=2500, toast_type="warning"
+        )
         return
 
     manager = getattr(window, "action_manager", None)
@@ -187,27 +211,43 @@ def start_fetch_title(window, context: ActionContext, url: str) -> None:
 
     pending = getattr(window, "_action_palette_title_pending_url", None)
     if pending == url:
-        ToastNotification.show_toast(window, "같은 URL 제목을 이미 가져오는 중입니다.", duration=2000, toast_type="info")
+        ToastNotification.show_toast(
+            window,
+            "같은 URL 제목을 이미 가져오는 중입니다.",
+            duration=2000,
+            toast_type="info",
+        )
         return
 
     _disconnect_title_worker(window)
-    ToastNotification.show_toast(window, "제목을 가져오는 중...", duration=2000, toast_type="info")
+    ToastNotification.show_toast(
+        window, "제목을 가져오는 중...", duration=2000, toast_type="info"
+    )
     worker = Worker(fetch_title_logic, url, context.item_id)
-    worker.signals.result.connect(lambda res: _handle_title_result(window, context, url, res))
+    worker.signals.result.connect(
+        lambda res: _handle_title_result(window, context, url, res)
+    )
     pool = getattr(manager, "threadpool", None)
     if pool is None:
         from PyQt6.QtCore import QThreadPool
 
         pool = QThreadPool.globalInstance()
     if pool is None:
-        ToastNotification.show_toast(window, "제목을 가져올 스레드풀이 없습니다.", duration=2000, toast_type="warning")
+        ToastNotification.show_toast(
+            window,
+            "제목을 가져올 스레드풀이 없습니다.",
+            duration=2000,
+            toast_type="warning",
+        )
         return
     window._action_palette_title_worker = worker
     window._action_palette_title_pending_url = url
     pool.start(worker)
 
 
-def _handle_title_result(window, context: ActionContext, request_url: str, result: dict[str, Any]) -> None:
+def _handle_title_result(
+    window, context: ActionContext, request_url: str, result: dict[str, Any]
+) -> None:
     window._action_palette_title_pending_url = None
     if _palette_is_shutting_down(window) or not _db_is_available(window):
         return
@@ -217,15 +257,27 @@ def _handle_title_result(window, context: ActionContext, request_url: str, resul
     if item_id and db is not None:
         current = db.get_content(item_id)
         if not current:
-            ToastNotification.show_toast(window, "항목이 삭제되어 제목을 저장하지 못했습니다.", duration=2500, toast_type="warning")
+            ToastNotification.show_toast(
+                window,
+                "항목이 삭제되어 제목을 저장하지 못했습니다.",
+                duration=2500,
+                toast_type="warning",
+            )
             return
         current_url = extract_first_url(current[0] or "")
         if current_url != request_url:
-            ToastNotification.show_toast(window, "URL이 바뀌어 제목을 저장하지 않았습니다.", duration=2500, toast_type="warning")
+            ToastNotification.show_toast(
+                window,
+                "URL이 바뀌어 제목을 저장하지 않았습니다.",
+                duration=2500,
+                toast_type="warning",
+            )
             return
         if title and hasattr(db, "update_url_title"):
             db.update_url_title(item_id, title)
-            setter = getattr(getattr(window, "action_manager", None), "_set_cached_title", None)
+            setter = getattr(
+                getattr(window, "action_manager", None), "_set_cached_title", None
+            )
             if callable(setter):
                 try:
                     setter(request_url, title)
@@ -233,7 +285,12 @@ def _handle_title_result(window, context: ActionContext, request_url: str, resul
                     pass
             _refresh_history(window)
     if not title:
-        ToastNotification.show_toast(window, "URL 제목을 가져오지 못했습니다.", duration=2500, toast_type="warning")
+        ToastNotification.show_toast(
+            window,
+            "URL 제목을 가져오지 못했습니다.",
+            duration=2500,
+            toast_type="warning",
+        )
         return
     visible = True
     is_visible = getattr(window, "isVisible", None)
@@ -243,10 +300,18 @@ def _handle_title_result(window, context: ActionContext, request_url: str, resul
         except Exception:
             visible = False
     if not visible:
-        ToastNotification.show_toast(window, f"🔗 {title[:50]}", duration=2500, toast_type="info")
+        ToastNotification.show_toast(
+            window, f"🔗 {title[:50]}", duration=2500, toast_type="info"
+        )
         return
     show_preview = getattr(window, "_show_action_palette_preview", None)
-    preview_result = ActionResult(kind="text", value=title, title="페이지 제목", preview=True, copy_to_clipboard=True)
+    preview_result = ActionResult(
+        kind="text",
+        value=title,
+        title="페이지 제목",
+        preview=True,
+        copy_to_clipboard=True,
+    )
     if callable(show_preview):
         show_preview(preview_result, context)
         return
@@ -258,4 +323,9 @@ def shutdown_palette_workers(window) -> None:
     _disconnect_title_worker(window)
 
 
-__all__ = ["apply_result", "context_from_item", "shutdown_palette_workers", "start_fetch_title"]
+__all__ = [
+    "apply_result",
+    "context_from_item",
+    "shutdown_palette_workers",
+    "start_fetch_title",
+]

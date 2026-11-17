@@ -60,7 +60,9 @@ class ActionRegistry:
     def all(self) -> list[ClipboardPaletteAction]:
         return list(self._actions.values())
 
-    def get_applicable(self, context: ActionContext, query: str = "") -> list[ClipboardPaletteAction]:
+    def get_applicable(
+        self, context: ActionContext, query: str = ""
+    ) -> list[ClipboardPaletteAction]:
         needle = (query or "").strip().casefold()
         matched: list[ClipboardPaletteAction] = []
         for action in self._actions.values():

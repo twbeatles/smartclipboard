@@ -22,7 +22,9 @@ class TagCatalogMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("UPDATE history SET tags = ? WHERE id = ?", (tags, item_id))
+                cursor.execute(
+                    "UPDATE history SET tags = ? WHERE id = ?", (tags, item_id)
+                )
                 self.conn.commit()
                 return cursor.rowcount == 1
             except sqlite3.Error as e:
@@ -34,7 +36,9 @@ class TagCatalogMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("SELECT DISTINCT tags FROM history WHERE tags != '' AND tags IS NOT NULL")
+                cursor.execute(
+                    "SELECT DISTINCT tags FROM history WHERE tags != '' AND tags IS NOT NULL"
+                )
                 all_tags = set()
                 for (tags_str,) in cursor.fetchall():
                     for tag in tags_str.split(","):
@@ -50,7 +54,9 @@ class TagCatalogMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("UPDATE history SET url_title = ? WHERE id = ?", (title, item_id))
+                cursor.execute(
+                    "UPDATE history SET url_title = ? WHERE id = ?", (title, item_id)
+                )
                 self.conn.commit()
                 return cursor.rowcount == 1
             except sqlite3.Error as e:

@@ -41,7 +41,9 @@ def _looks_like_phone(text: str) -> bool:
     return format_phone(text) is not None
 
 
-def _is_sensitive(tags: str, note: str, raw_text: str = "", explicit: bool | None = None) -> bool:
+def _is_sensitive(
+    tags: str, note: str, raw_text: str = "", explicit: bool | None = None
+) -> bool:
     if explicit is not None:
         return bool(explicit)
     metadata = f"{tags}\n{note}"

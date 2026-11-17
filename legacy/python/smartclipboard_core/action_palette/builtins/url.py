@@ -15,7 +15,11 @@ def _has_url(context: ActionContext) -> bool:
 
 
 def _has_text(context: ActionContext) -> bool:
-    return bool(context.raw_text) and context.content_type not in {"image", "file", "files"}
+    return bool(context.raw_text) and context.content_type not in {
+        "image",
+        "file",
+        "files",
+    }
 
 
 def qr_text_is_supported(text: str) -> bool:
@@ -53,7 +57,9 @@ def _copy_domain(context: ActionContext) -> ActionResult:
 
 def _markdown_link(context: ActionContext) -> ActionResult:
     url = context.url or context.raw_text
-    title = str(context.metadata.get("url_title") or "").strip() or (context.domain or _domain_of(url) or url)
+    title = str(context.metadata.get("url_title") or "").strip() or (
+        context.domain or _domain_of(url) or url
+    )
     return ActionResult(
         kind="text",
         value=f"[{title}]({url})",

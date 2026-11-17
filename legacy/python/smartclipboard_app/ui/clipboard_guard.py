@@ -22,7 +22,11 @@ def mark_internal_copy(parent: object | None) -> None:
 
 
 def extract_local_file_paths(mime_data) -> list[str]:
-    if mime_data is None or not hasattr(mime_data, "hasUrls") or not mime_data.hasUrls():
+    if (
+        mime_data is None
+        or not hasattr(mime_data, "hasUrls")
+        or not mime_data.hasUrls()
+    ):
         return []
 
     raw_paths: list[str] = []
@@ -46,9 +50,15 @@ def restore_file_clipboard(
     os_module=os,
 ) -> dict[str, object]:
     normalized_paths = normalize_local_file_paths(file_paths)
-    available_paths, missing_paths = partition_existing_file_paths(normalized_paths, os_module=os_module)
+    available_paths, missing_paths = partition_existing_file_paths(
+        normalized_paths, os_module=os_module
+    )
 
-    if clipboard is None or not hasattr(clipboard, "setMimeData") or not available_paths:
+    if (
+        clipboard is None
+        or not hasattr(clipboard, "setMimeData")
+        or not available_paths
+    ):
         return {
             "applied": False,
             "available_paths": available_paths,

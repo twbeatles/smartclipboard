@@ -1,4 +1,4 @@
-﻿"""MainWindow bootstrap orchestration.
+"""MainWindow bootstrap orchestration.
 
 This module keeps the legacy MainWindow constructor thin while preserving the
 legacy runtime namespace used by the public compatibility facade.
@@ -10,7 +10,9 @@ from collections.abc import Mapping
 from typing import Any
 
 
-def bootstrap_main_window(self: Any, start_minimized: bool, namespace: Mapping[str, Any]) -> None:
+def bootstrap_main_window(
+    self: Any, start_minimized: bool, namespace: Mapping[str, Any]
+) -> None:
     ClipboardDB = namespace["ClipboardDB"]
     QApplication = namespace["QApplication"]
     SecureVaultManager = namespace["SecureVaultManager"]

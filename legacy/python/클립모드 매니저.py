@@ -1,4 +1,4 @@
-﻿"""Compatibility facade for SmartClipboard modular layout."""
+"""Compatibility facade for SmartClipboard modular layout."""
 
 from __future__ import annotations
 

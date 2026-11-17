@@ -103,11 +103,15 @@ class ActionPaletteDialog(QDialog):
     def _init_ui(self) -> None:
         layout = QVBoxLayout(self)
         preview = self.context.raw_text.replace("\n", " ").strip() or "(내용 없음)"
-        self.preview_label = QLabel(preview[:120] + ("..." if len(preview) > 120 else ""))
+        self.preview_label = QLabel(
+            preview[:120] + ("..." if len(preview) > 120 else "")
+        )
         self.preview_label.setWordWrap(True)
         layout.addWidget(self.preview_label)
 
-        type_bits = [_TYPE_LABELS.get(self.context.content_type, self.context.content_type)]
+        type_bits = [
+            _TYPE_LABELS.get(self.context.content_type, self.context.content_type)
+        ]
         if self.context.domain:
             type_bits.append(self.context.domain)
         self.meta_label = QLabel(" · ".join(type_bits))
@@ -120,17 +124,26 @@ class ActionPaletteDialog(QDialog):
         layout.addWidget(self.search_input)
 
         self.list_widget = QListWidget()
-        self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.list_widget.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
         self.list_widget.itemActivated.connect(self._activate_item)
         self.list_widget.itemDoubleClicked.connect(self._activate_item)
         layout.addWidget(self.list_widget)
 
     def _rebuild_list(self, query: str = "") -> None:
         self.list_widget.clear()
-        actions = self.registry.get_applicable(self.context, query=self.search_input.text() if hasattr(self, "search_input") else query)
+        actions = self.registry.get_applicable(
+            self.context,
+            query=self.search_input.text() if hasattr(self, "search_input") else query,
+        )
         if not actions:
             empty = QListWidgetItem("이 항목에 사용할 수 있는 작업이 없습니다.")
-            empty.setFlags(empty.flags() & ~Qt.ItemFlag.ItemIsSelectable & ~Qt.ItemFlag.ItemIsEnabled)
+            empty.setFlags(
+                empty.flags()
+                & ~Qt.ItemFlag.ItemIsSelectable
+                & ~Qt.ItemFlag.ItemIsEnabled
+            )
             self.list_widget.addItem(empty)
             return
         for heading, group in _group_actions(actions, self.context):

@@ -30,7 +30,9 @@ def process_clipboard_impl(self, logger):
         logger.exception("Clipboard access error")
 
 
-def process_image_clipboard_impl(self, mime_data, logger, qbytearray_cls, qbuffer_cls, hashlib_mod, toast_cls):
+def process_image_clipboard_impl(
+    self, mime_data, logger, qbytearray_cls, qbuffer_cls, hashlib_mod, toast_cls
+):
     return _pipeline.process_image_clipboard_impl(
         self,
         mime_data,
@@ -54,8 +56,12 @@ def apply_copy_rules_impl(self, text, logger, re_module):
     return _pipeline.apply_copy_rules_impl(self, text, logger, re_module)
 
 
-def analyze_text_impl(text, re_url, re_hex_color, re_rgb_color, re_hsl_color, code_indicators):
-    return _pipeline.analyze_text_impl(text, re_url, re_hex_color, re_rgb_color, re_hsl_color, code_indicators)
+def analyze_text_impl(
+    text, re_url, re_hex_color, re_rgb_color, re_hsl_color, code_indicators
+):
+    return _pipeline.analyze_text_impl(
+        text, re_url, re_hex_color, re_rgb_color, re_hsl_color, code_indicators
+    )
 
 
 __all__ = [

@@ -29,9 +29,14 @@ class SnippetSettingsMixin(DBRuntimeMixin):
             try:
                 cursor = self.conn.cursor()
                 if category and category != "전체":
-                    cursor.execute("SELECT id, name, content, shortcut, category FROM snippets WHERE category = ?", (category,))
+                    cursor.execute(
+                        "SELECT id, name, content, shortcut, category FROM snippets WHERE category = ?",
+                        (category,),
+                    )
                 else:
-                    cursor.execute("SELECT id, name, content, shortcut, category FROM snippets")
+                    cursor.execute(
+                        "SELECT id, name, content, shortcut, category FROM snippets"
+                    )
                 return cursor.fetchall()
             except sqlite3.Error as e:
                 logger.error(f"Snippet Get Error: {e}")
@@ -79,7 +84,10 @@ class SnippetSettingsMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, str(value)))
+                cursor.execute(
+                    "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                    (key, str(value)),
+                )
                 self.conn.commit()
                 return cursor.rowcount == 1
             except sqlite3.Error as e:

@@ -121,15 +121,24 @@ class CopyRuleEditDialog(QDialog):
             return
 
         exclude_id = self.rule[0] if self.rule is not None else None
-        if hasattr(self.db, "is_duplicate_copy_rule") and self.db.is_duplicate_copy_rule(
-            pattern, action, replacement if action == "custom_replace" else "", exclude_id=exclude_id
+        if hasattr(
+            self.db, "is_duplicate_copy_rule"
+        ) and self.db.is_duplicate_copy_rule(
+            pattern,
+            action,
+            replacement if action == "custom_replace" else "",
+            exclude_id=exclude_id,
         ):
-            QMessageBox.information(self, "중복 규칙", "동일한 패턴/동작 규칙이 이미 존재합니다.")
+            QMessageBox.information(
+                self, "중복 규칙", "동일한 패턴/동작 규칙이 이미 존재합니다."
+            )
             return
 
         ok = False
         if self.rule is None:
-            ok = self.db.add_copy_rule(name, pattern, action, replacement if action == "custom_replace" else "")
+            ok = self.db.add_copy_rule(
+                name, pattern, action, replacement if action == "custom_replace" else ""
+            )
         else:
             ok = self.db.update_copy_rule(
                 self.rule[0],
@@ -176,7 +185,9 @@ class CopyRulesDialog(QDialog):
 
         self.table = QTableWidget()
         self.table.setColumnCount(6)
-        self.table.setHorizontalHeaderLabels(["활성", "이름", "패턴", "동작", "치환값", "순서"])
+        self.table.setHorizontalHeaderLabels(
+            ["활성", "이름", "패턴", "동작", "치환값", "순서"]
+        )
         header = _ensure(self.table.horizontalHeader())
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
@@ -229,7 +240,15 @@ class CopyRulesDialog(QDialog):
         self.rules = list(self.db.get_copy_rules())
         self.table.setRowCount(0)
         action_labels = CopyRuleEditDialog.ACTIONS
-        for row_idx, (rid, name, pattern, action, replacement, enabled, _priority) in enumerate(self.rules):
+        for row_idx, (
+            rid,
+            name,
+            pattern,
+            action,
+            replacement,
+            enabled,
+            _priority,
+        ) in enumerate(self.rules):
             self.table.insertRow(row_idx)
 
             cb = QCheckBox()
@@ -246,7 +265,9 @@ class CopyRulesDialog(QDialog):
             name_item.setData(Qt.ItemDataRole.UserRole, rid)
             self.table.setItem(row_idx, 1, name_item)
             self.table.setItem(row_idx, 2, QTableWidgetItem(pattern))
-            self.table.setItem(row_idx, 3, QTableWidgetItem(action_labels.get(action, action)))
+            self.table.setItem(
+                row_idx, 3, QTableWidgetItem(action_labels.get(action, action))
+            )
             self.table.setItem(row_idx, 4, QTableWidgetItem(replacement or "-"))
             order_item = QTableWidgetItem(str(row_idx + 1))
             order_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -277,7 +298,9 @@ class CopyRulesDialog(QDialog):
             return
         self.rules[row], self.rules[target] = self.rules[target], self.rules[row]
         ordered_ids = [rule[0] for rule in self.rules]
-        if hasattr(self.db, "update_copy_rule_priorities") and self.db.update_copy_rule_priorities(ordered_ids):
+        if hasattr(
+            self.db, "update_copy_rule_priorities"
+        ) and self.db.update_copy_rule_priorities(ordered_ids):
             self.load_rules()
             self.table.selectRow(target)
             self._notify_parent()

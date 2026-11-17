@@ -13,6 +13,7 @@ SmartClipboard Pro v10.6
 - 플로팅 미니 창
 - 다양한 테마 지원
 """
+
 import sys
 import os
 import sqlite3
@@ -32,6 +33,7 @@ import hashlib  # v10.1: 모듈 레벨 import로 이동 (성능 최적화)
 try:
     import keyboard
 except ImportError:
+
     class _KeyboardStub:
         def __getattr__(self, _name):
             def _noop(*_args, **_kwargs):
@@ -46,6 +48,7 @@ try:
     from cryptography.fernet import Fernet
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
     HAS_CRYPTO = True
 except ImportError:
     HAS_CRYPTO = False
@@ -54,6 +57,7 @@ except ImportError:
 try:
     import requests
     from bs4 import BeautifulSoup
+
     HAS_WEB = True
 except ImportError:
     HAS_WEB = False
@@ -62,26 +66,76 @@ except ImportError:
 try:
     import qrcode
     from PIL import ImageQt
+
     HAS_QRCODE = True
 except ImportError:
     HAS_QRCODE = False
 
 from PyQt6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLineEdit, QTableWidget, QTableWidgetItem, QPushButton, QTextEdit,
-    QLabel, QHeaderView, QAbstractItemView, QMessageBox, QSplitter,
-    QSystemTrayIcon, QMenu, QSizePolicy, QStyle, QStackedWidget,
-    QFileDialog, QComboBox, QDialog, QFormLayout, QSpinBox, QDateEdit,
-    QCheckBox, QTabWidget, QGroupBox, QFrame, QInputDialog
+    QApplication,
+    QMainWindow,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLineEdit,
+    QTableWidget,
+    QTableWidgetItem,
+    QPushButton,
+    QTextEdit,
+    QLabel,
+    QHeaderView,
+    QAbstractItemView,
+    QMessageBox,
+    QSplitter,
+    QSystemTrayIcon,
+    QMenu,
+    QSizePolicy,
+    QStyle,
+    QStackedWidget,
+    QFileDialog,
+    QComboBox,
+    QDialog,
+    QFormLayout,
+    QSpinBox,
+    QDateEdit,
+    QCheckBox,
+    QTabWidget,
+    QGroupBox,
+    QFrame,
+    QInputDialog,
 )
 from PyQt6.QtCore import (
-    Qt, QThread, pyqtSignal, QTimer, QSize, QByteArray, QBuffer,
-    QSettings, QPropertyAnimation, QEasingCurve, QPoint, QEvent, QDate,
-    QObject, QRunnable, QThreadPool, pyqtSlot
+    Qt,
+    QThread,
+    pyqtSignal,
+    QTimer,
+    QSize,
+    QByteArray,
+    QBuffer,
+    QSettings,
+    QPropertyAnimation,
+    QEasingCurve,
+    QPoint,
+    QEvent,
+    QDate,
+    QObject,
+    QRunnable,
+    QThreadPool,
+    pyqtSlot,
 )
 from PyQt6.QtGui import (
-    QColor, QFont, QIcon, QAction, QPixmap, QImage,
-    QPainter, QKeySequence, QShortcut, QLinearGradient, QBrush, QPen
+    QColor,
+    QFont,
+    QIcon,
+    QAction,
+    QPixmap,
+    QImage,
+    QPainter,
+    QKeySequence,
+    QShortcut,
+    QLinearGradient,
+    QBrush,
+    QPen,
 )
 
 from smartclipboard_core import (
@@ -91,14 +145,21 @@ from smartclipboard_core import (
     WorkerSignals as CoreWorkerSignals,
 )
 from smartclipboard_core.actions import extract_first_url as core_extract_first_url
-from smartclipboard_app.managers.export_import import ExportImportManager as AppExportImportManager
-from smartclipboard_app.managers.secure_vault import SecureVaultManager as AppSecureVaultManager
+from smartclipboard_app.managers.export_import import (
+    ExportImportManager as AppExportImportManager,
+)
+from smartclipboard_app.managers.secure_vault import (
+    SecureVaultManager as AppSecureVaultManager,
+)
 from smartclipboard_app.features.import_export.backup import (
     create_pre_restore_backup,
     replace_database_from_backup,
     validate_restore_database,
 )
-from smartclipboard_app.ui.clipboard_guard import mark_internal_copy, restore_file_clipboard
+from smartclipboard_app.ui.clipboard_guard import (
+    mark_internal_copy,
+    restore_file_clipboard,
+)
 from smartclipboard_core.app_paths import get_app_directory as _resolve_app_directory
 from smartclipboard_core.file_paths import describe_file_paths, file_paths_from_content
 from smartclipboard_app.ui.dialogs.collections import (
@@ -111,17 +172,29 @@ from smartclipboard_app.ui.dialogs.snippets import (
     SnippetManagerDialog as AppSnippetManagerDialog,
     process_snippet_template as app_process_snippet_template,
 )
-from smartclipboard_app.ui.dialogs.clipboard_actions import ClipboardActionsDialog as AppClipboardActionsDialog
-from smartclipboard_app.ui.dialogs.copy_rules import CopyRulesDialog as AppCopyRulesDialog
+from smartclipboard_app.ui.dialogs.clipboard_actions import (
+    ClipboardActionsDialog as AppClipboardActionsDialog,
+)
+from smartclipboard_app.ui.dialogs.copy_rules import (
+    CopyRulesDialog as AppCopyRulesDialog,
+)
 from smartclipboard_app.ui.dialogs.export_dialog import ExportDialog as AppExportDialog
-from smartclipboard_app.ui.dialogs.hotkeys import HotkeySettingsDialog as AppHotkeySettingsDialog
+from smartclipboard_app.ui.dialogs.hotkeys import (
+    HotkeySettingsDialog as AppHotkeySettingsDialog,
+)
 from smartclipboard_app.ui.dialogs.import_dialog import ImportDialog as AppImportDialog
-from smartclipboard_app.ui.dialogs.secure_vault import SecureVaultDialog as AppSecureVaultDialog
+from smartclipboard_app.ui.dialogs.secure_vault import (
+    SecureVaultDialog as AppSecureVaultDialog,
+)
 from smartclipboard_app.ui.dialogs.settings import SettingsDialog as AppSettingsDialog
-from smartclipboard_app.ui.dialogs.statistics import StatisticsDialog as AppStatisticsDialog
+from smartclipboard_app.ui.dialogs.statistics import (
+    StatisticsDialog as AppStatisticsDialog,
+)
 from smartclipboard_app.ui.dialogs.tags import TagEditDialog as AppTagEditDialog
 from smartclipboard_app.ui.dialogs.trash_dialog import TrashDialog as AppTrashDialog
-from smartclipboard_app.features.action_palette.controller import ActionPaletteController
+from smartclipboard_app.features.action_palette.controller import (
+    ActionPaletteController,
+)
 from smartclipboard_app.features.clipboard.controller import ClipboardController
 from smartclipboard_app.features.history.controller import HistoryController
 from smartclipboard_app.features.history import interactions as history_interactions
@@ -164,14 +237,19 @@ from smartclipboard_app.ui.mainwindow_parts import (
     update_status_bar_impl,
     update_tray_theme_impl,
 )
-from smartclipboard_app.ui.widgets.floating_mini_window import FloatingMiniWindow as AppFloatingMiniWindow
-from smartclipboard_app.ui.widgets.toast import ToastNotification as AppToastNotification
+from smartclipboard_app.ui.widgets.floating_mini_window import (
+    FloatingMiniWindow as AppFloatingMiniWindow,
+)
+from smartclipboard_app.ui.widgets.toast import (
+    ToastNotification as AppToastNotification,
+)
 
 
 # --- 경로 설정 (Windows 시작 시 CWD가 System32가 되는 문제 해결) ---
 def get_app_directory():
     """실행 파일 위치 기반 앱 디렉토리 반환"""
     return _resolve_app_directory()
+
 
 APP_DIR = get_app_directory()
 
@@ -182,17 +260,19 @@ LOG_FILE = os.path.join(APP_DIR, "clipboard_manager.log")
 if not logging.getLogger().handlers:
     logging.basicConfig(
         level=logging.INFO,
-        format='%(asctime)s - %(levelname)s - %(message)s',
+        format="%(asctime)s - %(levelname)s - %(message)s",
         handlers=[
-            RotatingFileHandler(LOG_FILE, maxBytes=1*1024*1024, backupCount=3, encoding='utf-8'),
-            logging.StreamHandler()
-        ]
+            RotatingFileHandler(
+                LOG_FILE, maxBytes=1 * 1024 * 1024, backupCount=3, encoding="utf-8"
+            ),
+            logging.StreamHandler(),
+        ],
     )
 logger = logging.getLogger(__name__)
 
 # --- 설정 ---
 DB_FILE = os.path.join(APP_DIR, "clipboard_history_v6.db")
-MAX_HISTORY = 100 
+MAX_HISTORY = 100
 HOTKEY = "ctrl+shift+v"
 APP_NAME = "SmartClipboardPro"
 ORG_NAME = "MySmartTools"
@@ -219,16 +299,40 @@ FILTER_TAG_MAP = {
 CLEANUP_INTERVAL = 10
 
 # v10.0: 클립보드 분석용 사전 컴파일된 정규식 (성능 최적화)
-RE_URL = re.compile(r'^https?://')
-RE_HEX_COLOR = re.compile(r'^#(?:[0-9a-fA-F]{3}){1,2}$')
-RE_RGB_COLOR = re.compile(r'^rgb\s*\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$', re.I)
-RE_HSL_COLOR = re.compile(r'^hsl\s*\(\s*\d+\s*,\s*\d+%?\s*,\s*\d+%?\s*\)$', re.I)
+RE_URL = re.compile(r"^https?://")
+RE_HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}){1,2}$")
+RE_RGB_COLOR = re.compile(r"^rgb\s*\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$", re.I)
+RE_HSL_COLOR = re.compile(r"^hsl\s*\(\s*\d+\s*,\s*\d+%?\s*,\s*\d+%?\s*\)$", re.I)
 
 # v10.0: 코드 감지 인디케이터 (상수화)
-CODE_INDICATORS = frozenset(["def ", "class ", "function ", "const ", "let ", "var ", "{", "}", "=>", "import ", "from ", "#include", "public ", "private "])
+CODE_INDICATORS = frozenset(
+    [
+        "def ",
+        "class ",
+        "function ",
+        "const ",
+        "let ",
+        "var ",
+        "{",
+        "}",
+        "=>",
+        "import ",
+        "from ",
+        "#include",
+        "public ",
+        "private ",
+    ]
+)
 
 # v10.1: 타입 아이콘 상수 (UI 렌더링 최적화)
-TYPE_ICONS = {"TEXT": "📝", "LINK": "🔗", "IMAGE": "🖼️", "CODE": "💻", "COLOR": "🎨", "FILE": "📎"}
+TYPE_ICONS = {
+    "TEXT": "📝",
+    "LINK": "🔗",
+    "IMAGE": "🖼️",
+    "CODE": "💻",
+    "COLOR": "🎨",
+    "FILE": "📎",
+}
 
 # v10.1: UI 텍스트 상수 (유지보수성 및 향후 다국어 지원 대비)
 UI_TEXTS = {
@@ -352,7 +456,7 @@ THEMES = {
         "hover_bg": "#334155",
         "hover_text": "#ffffff",
         "selected_text": "#030712",
-    }
+    },
 }
 
 
@@ -421,7 +525,10 @@ class ClipboardActionManager(CoreClipboardActionManager):
                 return [
                     (
                         action.get("name", "fetch_title"),
-                        {"type": "notify", "message": "URL 제목 가져오기를 요청했습니다."},
+                        {
+                            "type": "notify",
+                            "message": "URL 제목 가져오기를 요청했습니다.",
+                        },
                     )
                 ]
 
@@ -437,6 +544,7 @@ class ExportImportManager(AppExportImportManager):
 
     def __init__(self, db):
         super().__init__(db=db, version=VERSION, type_icons=TYPE_ICONS, logger_=logger)
+
 
 # --- (레거시 HotkeyListener 클래스 제거됨 - MainWindow.register_hotkeys()로 대체) ---
 
@@ -511,7 +619,9 @@ class HotkeySettingsDialog(AppHotkeySettingsDialog):
     """Compatibility export backed by smartclipboard_app.ui.dialogs.hotkeys."""
 
     def __init__(self, parent, db):
-        super().__init__(parent=parent, db=db, default_hotkeys=DEFAULT_HOTKEYS, logger_=logger)
+        super().__init__(
+            parent=parent, db=db, default_hotkeys=DEFAULT_HOTKEYS, logger_=logger
+        )
 
 
 # --- 스니펫 다이얼로그 ---
@@ -554,7 +664,7 @@ class MainWindow(QMainWindow):
     toggle_mini_signal = pyqtSignal()
     paste_last_signal = pyqtSignal()
     show_main_signal = pyqtSignal()
-    
+
     def __init__(self, start_minimized=False):
         super().__init__()
         bootstrap_main_window(self, start_minimized, globals())
@@ -592,7 +702,10 @@ class MainWindow(QMainWindow):
 
     def notify_hotkey_registration_failure(self):
         """Expose startup global hotkey registration failures through visible UI channels."""
-        detail = getattr(self, "_last_hotkey_error", "") or "unknown hotkey registration error"
+        detail = (
+            getattr(self, "_last_hotkey_error", "")
+            or "unknown hotkey registration error"
+        )
         message = "글로벌 핫키 등록에 실패했습니다. 설정에서 단축키를 변경하거나 충돌 중인 앱을 확인하세요."
         full_message = f"{message}\n오류: {detail}"
         try:
@@ -611,7 +724,9 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         try:
-            ToastNotification.show_toast(self, full_message, duration=5000, toast_type="warning")
+            ToastNotification.show_toast(
+                self, full_message, duration=5000, toast_type="warning"
+            )
         except Exception:
             pass
 
@@ -621,27 +736,29 @@ class MainWindow(QMainWindow):
             self.notify_hotkey_registration_failure()
             return False
         return True
-    
+
     def toggle_mini_window(self):
         """미니 창 토글 (외부에서 호출 시 시그널 사용)"""
         self.toggle_mini_signal.emit()
-    
+
     def _toggle_mini_window_slot(self):
         """Mini window toggle slot on main thread."""
         return self.tray_hotkey_controller.toggle_mini_window_slot(logger)
-    
+
     def paste_last_item(self):
         """마지막 항목 즉시 붙여넣기 (외부에서 호출 시 시그널 사용)"""
         self.paste_last_signal.emit()
-    
+
     def _paste_last_item_slot(self):
         """Paste last clipboard item slot on main thread."""
-        return self.tray_hotkey_controller.paste_last_item_slot(logger, QPixmap, QTimer, keyboard)
-    
+        return self.tray_hotkey_controller.paste_last_item_slot(
+            logger, QPixmap, QTimer, keyboard
+        )
+
     def check_vault_timeout(self):
         """Auto-lock secure vault on inactivity."""
         return self.lifecycle_controller.check_vault_timeout(logger)
-    
+
     def run_periodic_cleanup(self):
         """Periodic cleanup for expired data and trash."""
         return self.lifecycle_controller.run_periodic_cleanup(logger)
@@ -675,7 +792,7 @@ class MainWindow(QMainWindow):
     def keyPressEvent(self, event):
         """키보드 네비게이션"""
         key = event.key()
-        
+
         # Esc: 검색 클리어 또는 창 숨기기
         if key == Qt.Key.Key_Escape:
             if self.search_input.text():
@@ -683,11 +800,11 @@ class MainWindow(QMainWindow):
             else:
                 self.hide()
             return
-        
+
         # 방향키로 테이블 네비게이션
         if key in (Qt.Key.Key_Up, Qt.Key.Key_Down) and not self.search_input.hasFocus():
             self.table.setFocus()
-        
+
         super().keyPressEvent(event)
 
     def closeEvent(self, event):
@@ -695,9 +812,10 @@ class MainWindow(QMainWindow):
         if self.tray_icon.isVisible():
             self.hide()
             self.tray_icon.showMessage(
-                "스마트 클립보드", 
-                "백그라운드에서 실행 중입니다. (Ctrl+Shift+V로 열기)", 
-                QSystemTrayIcon.MessageIcon.Information, 1500
+                "스마트 클립보드",
+                "백그라운드에서 실행 중입니다. (Ctrl+Shift+V로 열기)",
+                QSystemTrayIcon.MessageIcon.Information,
+                1500,
             )
             event.ignore()
         else:
@@ -716,16 +834,25 @@ class MainWindow(QMainWindow):
             self._clipboard_debounce_timer.stop()
             self._clipboard_debounce_timer.deleteLater()
             self._clipboard_debounce_timer = None
-        
+
         # UI 상태 동기화
         self.action_privacy.setChecked(self.is_privacy_mode)
-        if hasattr(self, 'tray_privacy_action'):
+        if hasattr(self, "tray_privacy_action"):
             self.tray_privacy_action.setChecked(self.is_privacy_mode)
-            
+
         self.update_status_bar()
-        
-        msg = "프라이버시 모드가 켜졌습니다.\n이제 클립보드 내용이 저장되지 않습니다." if self.is_privacy_mode else "프라이버시 모드가 꺼졌습니다.\n다시 클립보드 기록을 시작합니다."
-        ToastNotification.show_toast(self, msg, duration=3000, toast_type="warning" if self.is_privacy_mode else "success")
+
+        msg = (
+            "프라이버시 모드가 켜졌습니다.\n이제 클립보드 내용이 저장되지 않습니다."
+            if self.is_privacy_mode
+            else "프라이버시 모드가 꺼졌습니다.\n다시 클립보드 기록을 시작합니다."
+        )
+        ToastNotification.show_toast(
+            self,
+            msg,
+            duration=3000,
+            toast_type="warning" if self.is_privacy_mode else "success",
+        )
 
     def toggle_debug_mode(self):
         """디버그 모드 토글 - 로그 레벨 변경"""
@@ -733,7 +860,12 @@ class MainWindow(QMainWindow):
             logging.getLogger().setLevel(logging.DEBUG)
             logger.info("디버그 모드 활성화됨 - 로그 레벨: DEBUG")
             self.statusBar().showMessage("🐛 디버그 모드 활성화", 2000)
-            ToastNotification.show_toast(self, "디버그 모드 활성화\n상세 로그가 기록됩니다.", duration=2000, toast_type="info")
+            ToastNotification.show_toast(
+                self,
+                "디버그 모드 활성화\n상세 로그가 기록됩니다.",
+                duration=2000,
+                toast_type="info",
+            )
         else:
             logging.getLogger().setLevel(logging.INFO)
             logger.info("디버그 모드 비활성화됨 - 로그 레벨: INFO")
@@ -741,31 +873,59 @@ class MainWindow(QMainWindow):
 
     def backup_data(self):
         """데이터베이스 백업"""
-        file_name, _ = QFileDialog.getSaveFileName(self, "데이터 백업", f"backup_{datetime.date.today()}.db", "SQLite DB Files (*.db);;All Files (*)")
+        file_name, _ = QFileDialog.getSaveFileName(
+            self,
+            "데이터 백업",
+            f"backup_{datetime.date.today()}.db",
+            "SQLite DB Files (*.db);;All Files (*)",
+        )
         if file_name:
             try:
                 if self.db.backup_db(target_path=file_name, force=True):
-                    QMessageBox.information(self, "백업 완료", f"데이터가 성공적으로 백업되었습니다:\n{file_name}")
+                    QMessageBox.information(
+                        self,
+                        "백업 완료",
+                        f"데이터가 성공적으로 백업되었습니다:\n{file_name}",
+                    )
                 else:
-                    QMessageBox.critical(self, "백업 오류", "백업 파일 생성에 실패했습니다.")
+                    QMessageBox.critical(
+                        self, "백업 오류", "백업 파일 생성에 실패했습니다."
+                    )
             except Exception as e:
-                QMessageBox.critical(self, "백업 오류", f"백업 중 오류가 발생했습니다:\n{e}")
+                QMessageBox.critical(
+                    self, "백업 오류", f"백업 중 오류가 발생했습니다:\n{e}"
+                )
 
     def restore_data(self):
         """데이터베이스 복원 - v10.2: 매니저 갱신 추가"""
-        reply = QMessageBox.warning(self, "복원 경고", "데이터를 복원하면 현재 데이터가 모두 덮어씌워집니다.\n계속하시겠습니까?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        reply = QMessageBox.warning(
+            self,
+            "복원 경고",
+            "데이터를 복원하면 현재 데이터가 모두 덮어씌워집니다.\n계속하시겠습니까?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
         if reply == QMessageBox.StandardButton.No:
             return
-            
-        file_name, _ = QFileDialog.getOpenFileName(self, "데이터 복원", "", "SQLite DB Files (*.db);;All Files (*)")
+
+        file_name, _ = QFileDialog.getOpenFileName(
+            self, "데이터 복원", "", "SQLite DB Files (*.db);;All Files (*)"
+        )
         if file_name:
             target_db_file = getattr(self.db, "db_file", DB_FILE)
             target_app_dir = getattr(self.db, "app_dir", APP_DIR)
-            valid_restore, restore_error = validate_restore_database(file_name, mode="full")
+            valid_restore, restore_error = validate_restore_database(
+                file_name, mode="full"
+            )
             if not valid_restore:
-                minimal_valid, minimal_error = validate_restore_database(file_name, mode="minimal")
+                minimal_valid, minimal_error = validate_restore_database(
+                    file_name, mode="minimal"
+                )
                 if not minimal_valid:
-                    QMessageBox.critical(self, "복원 오류", f"복원 파일 검증에 실패했습니다:\n{minimal_error or restore_error}")
+                    QMessageBox.critical(
+                        self,
+                        "복원 오류",
+                        f"복원 파일 검증에 실패했습니다:\n{minimal_error or restore_error}",
+                    )
                     return
                 legacy_reply = QMessageBox.warning(
                     self,
@@ -782,17 +942,25 @@ class MainWindow(QMainWindow):
                 create_pre_restore_backup(self.db)
                 # DB 연결 종료 시도 (안전한 복사를 위해)
                 try:
-                    self.action_manager.action_completed.disconnect(self.on_action_completed)
+                    self.action_manager.action_completed.disconnect(
+                        self.on_action_completed
+                    )
                 except Exception:
                     pass
                 self.action_manager.shutdown()
                 self.db.close()
                 db_was_closed = True
                 replace_database_from_backup(file_name, target_db_file)
-                QMessageBox.information(self, "복원 완료", "데이터가 복원되었습니다.\n앱을 종료합니다. 다시 실행해주세요.")
+                QMessageBox.information(
+                    self,
+                    "복원 완료",
+                    "데이터가 복원되었습니다.\n앱을 종료합니다. 다시 실행해주세요.",
+                )
                 self.quit_app()
             except Exception as e:
-                QMessageBox.critical(self, "복원 오류", f"복원 중 오류가 발생했습니다:\n{e}")
+                QMessageBox.critical(
+                    self, "복원 오류", f"복원 중 오류가 발생했습니다:\n{e}"
+                )
                 if not db_was_closed:
                     logger.warning("복원 실패 후 기존 DB 연결 유지됨")
                     return
@@ -810,9 +978,9 @@ class MainWindow(QMainWindow):
         pixmap.fill(Qt.GlobalColor.transparent)
         painter = QPainter(pixmap)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        
+
         theme = THEMES[self.current_theme]
-        
+
         # 그라데이션 배경
         gradient = QLinearGradient(0, 0, size, size)
         gradient.setColorAt(0, QColor(theme["primary"]))
@@ -820,22 +988,26 @@ class MainWindow(QMainWindow):
         painter.setBrush(QBrush(gradient))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRoundedRect(0, 0, size, size, 16, 16)
-        
+
         # 문서 아이콘
         painter.setBrush(QBrush(QColor("white")))
         rect_w, rect_h = 30, 36
-        painter.drawRoundedRect((size-rect_w)//2, (size-rect_h)//2 + 4, rect_w, rect_h, 4, 4)
-        
+        painter.drawRoundedRect(
+            (size - rect_w) // 2, (size - rect_h) // 2 + 4, rect_w, rect_h, 4, 4
+        )
+
         # 클립
         painter.setBrush(QBrush(QColor("#333")))
         clip_w, clip_h = 18, 8
-        painter.drawRoundedRect((size-clip_w)//2, (size-rect_h)//2 + 1, clip_w, clip_h, 2, 2)
-        
+        painter.drawRoundedRect(
+            (size - clip_w) // 2, (size - rect_h) // 2 + 1, clip_w, clip_h, 2, 2
+        )
+
         # 라인
         painter.setPen(QPen(QColor("#DDD"), 2))
-        line_start_x = (size-rect_w)//2 + 6
-        line_end_x = (size-rect_w)//2 + rect_w - 6
-        y_start = (size-rect_h)//2 + 16
+        line_start_x = (size - rect_w) // 2 + 6
+        line_end_x = (size - rect_w) // 2 + rect_w - 6
+        y_start = (size - rect_h) // 2 + 16
         for i in range(3):
             y = y_start + (i * 7)
             painter.drawLine(line_start_x, y, line_end_x, y)
@@ -851,12 +1023,13 @@ class MainWindow(QMainWindow):
         return self.shell_ui_controller.event_filter(
             source,
             event,
-            lambda event_source, event_obj: QMainWindow.eventFilter(self, event_source, event_obj),
+            lambda event_source, event_obj: QMainWindow.eventFilter(
+                self, event_source, event_obj
+            ),
         )
 
     def _handle_drop_event(self, event):
         return self.shell_ui_controller.handle_drop_event(event, THEMES, logger)
-
 
     def init_menu(self):
         return self.history_controller.init_menu(THEMES)
@@ -865,10 +1038,10 @@ class MainWindow(QMainWindow):
         self.current_theme = theme_key
         self.db.set_setting("theme", theme_key)
         self.apply_theme()
-        if hasattr(self, 'tray_menu'):
+        if hasattr(self, "tray_menu"):
             self.update_tray_theme()
         # v10.6: 미니 창 테마 연동
-        if hasattr(self, 'mini_window') and self.mini_window:
+        if hasattr(self, "mini_window") and self.mini_window:
             self.mini_window.apply_mini_theme()
         self.load_data()  # 테마 변경 시 테이블 색상 반영
         self.statusBar().showMessage(f"✅ 테마 변경: {THEMES[theme_key]['name']}", 2000)
@@ -880,7 +1053,9 @@ class MainWindow(QMainWindow):
         return dialog_launchers.show_snippet_manager_impl(self, SnippetManagerDialog)
 
     def show_collection_manager(self):
-        return dialog_launchers.show_collection_manager_impl(self, CollectionManagerDialog)
+        return dialog_launchers.show_collection_manager_impl(
+            self, CollectionManagerDialog
+        )
 
     def show_statistics(self):
         return dialog_launchers.show_statistics_impl(self, StatisticsDialog)
@@ -889,10 +1064,14 @@ class MainWindow(QMainWindow):
         return dialog_launchers.show_copy_rules_impl(self, CopyRulesDialog)
 
     def show_secure_vault(self):
-        return dialog_launchers.show_secure_vault_impl(self, HAS_CRYPTO, QMessageBox, SecureVaultDialog)
+        return dialog_launchers.show_secure_vault_impl(
+            self, HAS_CRYPTO, QMessageBox, SecureVaultDialog
+        )
 
     def show_clipboard_actions(self):
-        return dialog_launchers.show_clipboard_actions_impl(self, ClipboardActionsDialog)
+        return dialog_launchers.show_clipboard_actions_impl(
+            self, ClipboardActionsDialog
+        )
 
     def show_export_dialog(self):
         return dialog_launchers.show_export_dialog_impl(self, ExportDialog, QDialog)
@@ -927,13 +1106,13 @@ class MainWindow(QMainWindow):
             QMenu::item {{ padding: 8px 20px; }}
             QMenu::item:selected {{ background-color: {theme["primary"]}; }}
         """)
-        
+
         # 태그 없음 (초기화)
         clear_action = menu.addAction("🔄 모든 항목 표시")
         clear_action.triggered.connect(lambda: self.filter_by_tag(None))
-        
+
         menu.addSeparator()
-        
+
         # 태그 목록
         tags = self.db.get_all_tags()
         if tags:
@@ -943,17 +1122,23 @@ class MainWindow(QMainWindow):
         else:
             no_tag_action = menu.addAction("(태그 없음)")
             no_tag_action.setEnabled(False)
-        
-        menu.exec(self.btn_tag_filter.mapToGlobal(self.btn_tag_filter.rect().bottomLeft()))
-    
+
+        menu.exec(
+            self.btn_tag_filter.mapToGlobal(self.btn_tag_filter.rect().bottomLeft())
+        )
+
     def filter_by_tag(self, tag):
         return history_interactions.filter_by_tag_impl(self, globals(), tag)
 
     def refresh_collection_filter_options(self):
-        return history_interactions.refresh_collection_filter_options_impl(self, globals())
+        return history_interactions.refresh_collection_filter_options_impl(
+            self, globals()
+        )
 
     def on_collection_filter_changed(self, _index):
-        return history_interactions.on_collection_filter_changed_impl(self, globals(), _index)
+        return history_interactions.on_collection_filter_changed_impl(
+            self, globals(), _index
+        )
 
     def on_header_clicked(self, section):
         return history_interactions.on_header_clicked_impl(self, globals(), section)
@@ -983,7 +1168,9 @@ class MainWindow(QMainWindow):
                     clipboard_disconnected = False
                     try:
                         try:
-                            self.clipboard.dataChanged.disconnect(self.on_clipboard_change)  # 일시적 연결 해제
+                            self.clipboard.dataChanged.disconnect(
+                                self.on_clipboard_change
+                            )  # 일시적 연결 해제
                             clipboard_disconnected = True
                         except (TypeError, RuntimeError):
                             pass  # 이미 연결 해제된 경우
@@ -1003,22 +1190,26 @@ class MainWindow(QMainWindow):
                     finally:
                         if clipboard_disconnected:
                             try:
-                                self.clipboard.dataChanged.connect(self.on_clipboard_change)
+                                self.clipboard.dataChanged.connect(
+                                    self.on_clipboard_change
+                                )
                             except (TypeError, RuntimeError):
                                 pass
         except Exception as e:
             logger.error(f"Action Handler Error: {e}")
 
     def init_tray(self):
-        return self.tray_hotkey_controller.init_tray(VERSION, QAction, QMenu, QSystemTrayIcon)
+        return self.tray_hotkey_controller.init_tray(
+            VERSION, QAction, QMenu, QSystemTrayIcon
+        )
 
     def toggle_monitoring_pause(self):
         """v10.6: 모니터링 일시정지 토글"""
         self.is_monitoring_paused = not self.is_monitoring_paused
-        
+
         # 액션 체크 상태 동기화
         self.tray_pause_action.setChecked(self.is_monitoring_paused)
-        
+
         if self.is_monitoring_paused:
             ToastNotification.show_toast(
                 self,
@@ -1037,7 +1228,7 @@ class MainWindow(QMainWindow):
                 toast_type="success",
             )
             self.tray_icon.setToolTip(f"스마트 클립보드 프로 v{VERSION}")
-            
+
         self.update_status_bar()
 
     def init_shortcuts(self):
@@ -1048,32 +1239,32 @@ class MainWindow(QMainWindow):
         shortcut_escape = QShortcut(QKeySequence("Escape"), self)
         shortcut_escape.activated.connect(self.hide)
         self._base_shortcuts.append(shortcut_escape)
-        
+
         # Ctrl+F: 검색창 포커스
         shortcut_search = QShortcut(QKeySequence("Ctrl+F"), self)
         shortcut_search.activated.connect(lambda: self.search_input.setFocus())
         self._base_shortcuts.append(shortcut_search)
-        
+
         # Ctrl+P: 고정 토글
         shortcut_pin = QShortcut(QKeySequence("Ctrl+P"), self)
         shortcut_pin.activated.connect(self.toggle_pin)
         self._base_shortcuts.append(shortcut_pin)
-        
+
         # Delete: 삭제
         shortcut_delete = QShortcut(QKeySequence("Delete"), self)
         shortcut_delete.activated.connect(self.delete_item)
         self._base_shortcuts.append(shortcut_delete)
-        
+
         # Shift+Delete: 다중 삭제
         shortcut_multi_delete = QShortcut(QKeySequence("Shift+Delete"), self)
         shortcut_multi_delete.activated.connect(self.delete_selected_items)
         self._base_shortcuts.append(shortcut_multi_delete)
-        
+
         # Return: 붙여넣기
         shortcut_paste = QShortcut(QKeySequence("Return"), self)
         shortcut_paste.activated.connect(self.paste_selected)
         self._base_shortcuts.append(shortcut_paste)
-        
+
         # Ctrl+C: 복사
         shortcut_copy = QShortcut(QKeySequence("Ctrl+C"), self)
         shortcut_copy.activated.connect(self.copy_item)
@@ -1088,7 +1279,9 @@ class MainWindow(QMainWindow):
     def refresh_snippet_shortcuts(self):
         """Register app-local snippet shortcuts for the main window."""
         reserved = {
-            QKeySequence(value).toString(QKeySequence.SequenceFormat.PortableText).strip()
+            QKeySequence(value)
+            .toString(QKeySequence.SequenceFormat.PortableText)
+            .strip()
             for value in SNIPPET_APP_LOCAL_SHORTCUTS.values()
         }
 
@@ -1104,15 +1297,25 @@ class MainWindow(QMainWindow):
                 pass
 
         self._snippet_shortcuts = []
-        for snippet_id, _name, _content, shortcut_text, _category in self.db.get_snippets():
-            normalized = QKeySequence(shortcut_text or "").toString(
-                QKeySequence.SequenceFormat.PortableText
-            ).strip()
+        for (
+            snippet_id,
+            _name,
+            _content,
+            shortcut_text,
+            _category,
+        ) in self.db.get_snippets():
+            normalized = (
+                QKeySequence(shortcut_text or "")
+                .toString(QKeySequence.SequenceFormat.PortableText)
+                .strip()
+            )
             if not normalized or normalized in reserved:
                 continue
             shortcut = QShortcut(QKeySequence(normalized), self)
             shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
-            shortcut.activated.connect(lambda sid=snippet_id: self.insert_snippet_by_id(sid))
+            shortcut.activated.connect(
+                lambda sid=snippet_id: self.insert_snippet_by_id(sid)
+            )
             self._snippet_shortcuts.append(shortcut)
 
     def insert_snippet_by_id(self, snippet_id):
@@ -1123,7 +1326,9 @@ class MainWindow(QMainWindow):
             processed = app_process_snippet_template(content)
             mark_internal_copy(self)
             self.clipboard.setText(processed)
-            self.statusBar().showMessage(f"✅ 스니펫 '{name}'이 클립보드에 복사되었습니다.", 2000)
+            self.statusBar().showMessage(
+                f"✅ 스니펫 '{name}'이 클립보드에 복사되었습니다.", 2000
+            )
             return
 
     def update_tray_theme(self):
@@ -1144,13 +1349,20 @@ class MainWindow(QMainWindow):
         if self.always_on_top:
             self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
         else:
-            self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowStaysOnTopHint)
+            self.setWindowFlags(
+                self.windowFlags() & ~Qt.WindowType.WindowStaysOnTopHint
+            )
         if was_visible:
             self.show()
 
     def check_startup_registry(self):
         try:
-            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_READ)
+            key = winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Run",
+                0,
+                winreg.KEY_READ,
+            )
             winreg.QueryValueEx(key, APP_NAME)
             winreg.CloseKey(key)
             return True
@@ -1160,11 +1372,13 @@ class MainWindow(QMainWindow):
     def toggle_startup(self):
         enable = self.action_startup.isChecked()
         key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
-        
+
         try:
-            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_WRITE)
+            key = winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_WRITE
+            )
             if enable:
-                if getattr(sys, 'frozen', False):
+                if getattr(sys, "frozen", False):
                     # 패키징된 EXE 경로 (절대 경로 보장)
                     exe_path = f'"{os.path.abspath(sys.executable)}" --minimized'
                 else:
@@ -1177,7 +1391,7 @@ class MainWindow(QMainWindow):
                         logger.warning("pythonw.exe not found, using python.exe")
                     script_path = os.path.abspath(__file__)
                     exe_path = f'"{pythonw_path}" "{script_path}" --minimized'
-                
+
                 logger.info(f"Setting startup registry: {exe_path}")
                 winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, exe_path)
                 self.statusBar().showMessage("✅ 시작 시 자동 실행 설정됨", 2000)
@@ -1196,14 +1410,23 @@ class MainWindow(QMainWindow):
 
     def reset_settings(self):
         confirm = QMessageBox.question(
-            self, "설정 초기화", 
+            self,
+            "설정 초기화",
             "모든 설정을 기본값으로 되돌리시겠습니까?\n(데이터는 삭제되지 않습니다)",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
         if confirm == QMessageBox.StandardButton.Yes:
-            previous_max_history = self.db._get_max_history() if hasattr(self.db, "_get_max_history") else MAX_HISTORY
-            previous_mini_enabled = str(self.db.get_setting("mini_window_enabled", "true") or "true")
-            previous_hotkeys = self.db.get_setting("hotkeys", json.dumps(DEFAULT_HOTKEYS))
+            previous_max_history = (
+                self.db._get_max_history()
+                if hasattr(self.db, "_get_max_history")
+                else MAX_HISTORY
+            )
+            previous_mini_enabled = str(
+                self.db.get_setting("mini_window_enabled", "true") or "true"
+            )
+            previous_hotkeys = self.db.get_setting(
+                "hotkeys", json.dumps(DEFAULT_HOTKEYS)
+            )
             if isinstance(previous_hotkeys, dict):
                 previous_hotkeys = json.dumps(previous_hotkeys)
 
@@ -1219,7 +1442,10 @@ class MainWindow(QMainWindow):
 
             hotkey_warning = ""
             if self.register_hotkeys() is False:
-                hotkey_error = getattr(self, "_last_hotkey_error", "") or "unknown hotkey registration error"
+                hotkey_error = (
+                    getattr(self, "_last_hotkey_error", "")
+                    or "unknown hotkey registration error"
+                )
                 self.db.set_setting("mini_window_enabled", previous_mini_enabled)
                 self.db.set_setting("hotkeys", previous_hotkeys)
                 self.register_hotkeys()
@@ -1244,7 +1470,10 @@ class MainWindow(QMainWindow):
         try:
             self.clipboard.dataChanged.disconnect(self.on_clipboard_change)
             # 잠시 대기 후 재연결
-            QTimer.singleShot(500, lambda: self.clipboard.dataChanged.connect(self.on_clipboard_change))
+            QTimer.singleShot(
+                500,
+                lambda: self.clipboard.dataChanged.connect(self.on_clipboard_change),
+            )
             self.statusBar().showMessage("✅ 클립보드 모니터 재시작됨", 2000)
             logger.info("Clipboard monitor restarted manually")
         except Exception as e:
@@ -1253,12 +1482,17 @@ class MainWindow(QMainWindow):
 
     def clear_all_history(self):
         reply = QMessageBox.question(
-            self, "초기화", 
-            "고정된 항목을 제외한 모든 기록을 삭제하시겠습니까?", 
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            self,
+            "초기화",
+            "고정된 항목을 제외한 모든 기록을 삭제하시겠습니까?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
         if reply == QMessageBox.StandardButton.Yes:
-            moved_count = self.db.soft_delete_unpinned() if hasattr(self.db, "soft_delete_unpinned") else 0
+            moved_count = (
+                self.db.soft_delete_unpinned()
+                if hasattr(self.db, "soft_delete_unpinned")
+                else 0
+            )
             if moved_count == 0 and not hasattr(self.db, "soft_delete_unpinned"):
                 self.db.clear_all()
             self.load_data()
@@ -1266,21 +1500,29 @@ class MainWindow(QMainWindow):
                 self.update_ui_state(False)
             self.update_status_bar()
             if moved_count:
-                self.statusBar().showMessage(f"✅ {moved_count}개 기록을 휴지통으로 이동했습니다.", 2000)
+                self.statusBar().showMessage(
+                    f"✅ {moved_count}개 기록을 휴지통으로 이동했습니다.", 2000
+                )
             else:
-                self.statusBar().showMessage("ℹ️ 휴지통으로 이동할 일반 기록이 없습니다.", 2000)
-            
+                self.statusBar().showMessage(
+                    "ℹ️ 휴지통으로 이동할 일반 기록이 없습니다.", 2000
+                )
+
     def export_history(self):
         data = self.db.get_all_text_content()
         if not data:
             QMessageBox.information(self, "알림", "내보낼 텍스트 기록이 없습니다.")
             return
 
-        file_name, _ = QFileDialog.getSaveFileName(self, "기록 내보내기", "", "Text Files (*.txt);;All Files (*)")
+        file_name, _ = QFileDialog.getSaveFileName(
+            self, "기록 내보내기", "", "Text Files (*.txt);;All Files (*)"
+        )
         if file_name:
             try:
-                with open(file_name, 'w', encoding='utf-8') as f:
-                    f.write(f"Smart Clipboard History (Exported: {datetime.datetime.now()})\n")
+                with open(file_name, "w", encoding="utf-8") as f:
+                    f.write(
+                        f"Smart Clipboard History (Exported: {datetime.datetime.now()})\n"
+                    )
                     f.write("=" * 50 + "\n\n")
                     for content, timestamp in data:
                         f.write(f"[{timestamp}]\n{content}\n")
@@ -1292,23 +1534,27 @@ class MainWindow(QMainWindow):
 
     def save_image_to_file(self):
         pid = self.get_selected_id()
-        if not pid: return
-        
+        if not pid:
+            return
+
         data = self.db.get_content(pid)
         if data:
             _, blob, ptype = data
             if ptype == "IMAGE" and blob:
                 file_name, _ = QFileDialog.getSaveFileName(
-                    self, "이미지 저장", 
-                    f"image_{int(time.time())}.png", 
-                    "Images (*.png);;All Files (*)"
+                    self,
+                    "이미지 저장",
+                    f"image_{int(time.time())}.png",
+                    "Images (*.png);;All Files (*)",
                 )
                 if file_name:
                     try:
                         pixmap = QPixmap()
                         pixmap.loadFromData(blob)
                         pixmap.save(file_name, "PNG")
-                        self.statusBar().showMessage("✅ 이미지가 저장되었습니다.", 2000)
+                        self.statusBar().showMessage(
+                            "✅ 이미지가 저장되었습니다.", 2000
+                        )
                     except Exception as e:
                         logger.error(f"Image Save Error: {e}")
                         QMessageBox.critical(self, "오류", f"이미지 저장 실패: {e}")
@@ -1321,32 +1567,43 @@ class MainWindow(QMainWindow):
 
     def generate_qr(self):
         if not HAS_QRCODE:
-            QMessageBox.warning(self, "오류", "qrcode 라이브러리가 설치되지 않았습니다.\npip install qrcode[pil]")
+            QMessageBox.warning(
+                self,
+                "오류",
+                "qrcode 라이브러리가 설치되지 않았습니다.\npip install qrcode[pil]",
+            )
             return
 
         text = self.detail_text.toPlainText()
-        if not text: return
+        if not text:
+            return
 
         try:
             qr = qrcode.QRCode(box_size=10, border=4)
             qr.add_data(text)
             qr.make(fit=True)
             img = qr.make_image(fill_color="black", back_color="white")
-            
+
             im_data = img.convert("RGBA").tobytes("raw", "RGBA")
-            qim = QImage(im_data, img.size[0], img.size[1], QImage.Format.Format_RGBA8888)
+            qim = QImage(
+                im_data, img.size[0], img.size[1], QImage.Format.Format_RGBA8888
+            )
             pixmap = QPixmap.fromImage(qim)
-            
+
             self.detail_stack.setCurrentIndex(1)
-            
+
             w, h = self.detail_image_lbl.width(), self.detail_image_lbl.height()
             if w > 0 and h > 0:
-                self.detail_image_lbl.setPixmap(pixmap.scaled(QSize(w-10, h-10), Qt.AspectRatioMode.KeepAspectRatio))
+                self.detail_image_lbl.setPixmap(
+                    pixmap.scaled(
+                        QSize(w - 10, h - 10), Qt.AspectRatioMode.KeepAspectRatio
+                    )
+                )
             else:
                 self.detail_image_lbl.setPixmap(pixmap)
-                
+
             self.statusBar().showMessage("✅ QR 코드가 생성되었습니다.", 3000)
-            
+
         except Exception as e:
             logger.error(f"QR Error: {e}")
             QMessageBox.warning(self, "QR 오류", str(e))
@@ -1378,11 +1635,13 @@ class MainWindow(QMainWindow):
         return self.clipboard_controller.process_text_clipboard(mime_data, logger)
 
     def _process_actions(self, text, item_id):
-        return self.clipboard_controller.process_actions(text, item_id, logger, ToastNotification)
+        return self.clipboard_controller.process_actions(
+            text, item_id, logger, ToastNotification
+        )
 
     def apply_copy_rules(self, text):
         return self.clipboard_controller.apply_copy_rules(text, logger, re)
-    
+
     def invalidate_rules_cache(self):
         """v10.0: 규칙 캐시 무효화 (규칙 변경 시 호출)"""
         self._rules_cache_dirty = True
@@ -1416,17 +1675,16 @@ class MainWindow(QMainWindow):
     def _populate_table(self, items, theme):
         return self.history_controller.populate_table(items, theme, TYPE_ICONS)
 
-
     def on_selection_changed(self):
         return self.history_controller.on_selection_changed(HAS_QRCODE, THEMES)
 
     def is_light_color(self, hex_color):
         """색상이 밝은지 판단"""
         try:
-            hex_color = hex_color.lstrip('#')
+            hex_color = hex_color.lstrip("#")
             if len(hex_color) == 3:
-                hex_color = ''.join([c*2 for c in hex_color])
-            r, g, b = tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+                hex_color = "".join([c * 2 for c in hex_color])
+            r, g, b = tuple(int(hex_color[i : i + 2], 16) for i in (0, 2, 4))
             luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
             return luminance > 0.5
         except (ValueError, IndexError) as e:
@@ -1440,36 +1698,38 @@ class MainWindow(QMainWindow):
         self.btn_normalize.setVisible(visible)
         self.btn_json.setVisible(visible)
         self.btn_google.setVisible(visible)
-        if HAS_QRCODE: self.btn_qr.setVisible(visible)
+        if HAS_QRCODE:
+            self.btn_qr.setVisible(visible)
 
     def transform_text(self, mode):
         text = self.detail_text.toPlainText()
-        if not text: return
+        if not text:
+            return
         new_text = text
         mode_text = mode
-        
-        if mode == "upper": 
+
+        if mode == "upper":
             new_text = text.upper()
             mode_text = "대문자"
-        elif mode == "lower": 
+        elif mode == "lower":
             new_text = text.lower()
             mode_text = "소문자"
-        elif mode == "strip": 
+        elif mode == "strip":
             new_text = " ".join(text.split())
             mode_text = "공백 제거"
         elif mode == "normalize":
             # 줄바꿈 정규화: CRLF→LF, 연속 빈줄 제거, 앞뒤 공백 제거
-            new_text = text.replace('\r\n', '\n').replace('\r', '\n')
-            lines = new_text.split('\n')
+            new_text = text.replace("\r\n", "\n").replace("\r", "\n")
+            lines = new_text.split("\n")
             cleaned = []
             prev_blank = False
             for line in lines:
-                is_blank = line.strip() == ''
+                is_blank = line.strip() == ""
                 if is_blank and prev_blank:
                     continue
                 cleaned.append(line.rstrip())
                 prev_blank = is_blank
-            new_text = '\n'.join(cleaned).strip()
+            new_text = "\n".join(cleaned).strip()
             mode_text = "줄바꿈 정리"
         elif mode == "json":
             try:
@@ -1479,12 +1739,14 @@ class MainWindow(QMainWindow):
             except json.JSONDecodeError:
                 self.statusBar().showMessage("❌ 유효한 JSON이 아닙니다", 2000)
                 return
-        
+
         mark_internal_copy(self)
         self.clipboard.setText(new_text)
         self.detail_text.setPlainText(new_text)
-        
-        mode_text = {"upper": "대문자", "lower": "소문자", "strip": "공백 제거"}.get(mode, mode)
+
+        mode_text = {"upper": "대문자", "lower": "소문자", "strip": "공백 제거"}.get(
+            mode, mode
+        )
         self.statusBar().showMessage(f"✅ 변환 완료 ({mode_text})", 2000)
 
     def copy_item(self):
@@ -1502,9 +1764,13 @@ class MainWindow(QMainWindow):
             pixmap.loadFromData(blob)
             self.clipboard.setPixmap(pixmap)
         elif ptype == "FILE":
-            restore_result = restore_file_clipboard(self, self.clipboard, file_paths_from_content(content))
+            restore_result = restore_file_clipboard(
+                self, self.clipboard, file_paths_from_content(content)
+            )
             if not restore_result["applied"]:
-                self.statusBar().showMessage("⚠️ 복원 가능한 파일이 없어 클립보드를 변경하지 않았습니다.", 2500)
+                self.statusBar().showMessage(
+                    "⚠️ 복원 가능한 파일이 없어 클립보드를 변경하지 않았습니다.", 2500
+                )
                 return False
             if restore_result["missing_paths"]:
                 self.statusBar().showMessage(
@@ -1515,7 +1781,7 @@ class MainWindow(QMainWindow):
             mark_internal_copy(self)
             self.clipboard.setText(content)
         self.db.increment_use_count(pid)
-        
+
         # 복사 시각 피드백
         rows = self.table.selectionModel().selectedRows()
         if rows:
@@ -1526,8 +1792,10 @@ class MainWindow(QMainWindow):
                 if item:
                     original_bg = item.background()
                     item.setBackground(QColor(theme["success"]))
-                    QTimer.singleShot(300, lambda i=item, bg=original_bg: i.setBackground(bg))
-        
+                    QTimer.singleShot(
+                        300, lambda i=item, bg=original_bg: i.setBackground(bg)
+                    )
+
         self.statusBar().showMessage("✅ 복사됨", 2000)
         return True
 
@@ -1536,8 +1804,8 @@ class MainWindow(QMainWindow):
         if not self.copy_item():
             return
         self.hide()
-        QTimer.singleShot(200, lambda: keyboard.send('ctrl+v'))
-    
+        QTimer.singleShot(200, lambda: keyboard.send("ctrl+v"))
+
     def on_double_click_paste(self, row, col):
         self.paste_selected()
 
@@ -1546,7 +1814,7 @@ class MainWindow(QMainWindow):
         rows = self.table.selectionModel().selectedRows()
         if not rows:
             return
-        
+
         if len(rows) > 1:
             self.delete_selected_items()
         else:
@@ -1556,34 +1824,35 @@ class MainWindow(QMainWindow):
                 self.load_data()
                 self.update_ui_state(False)
                 self.update_status_bar()
-    
+
     def delete_selected_items(self):
         """다중 선택 항목 삭제 (확인 다이얼로그 포함)"""
         rows = self.table.selectionModel().selectedRows()
         if not rows:
             return
-        
+
         count = len(rows)
         if count > 1:
             reply = QMessageBox.question(
-                self, "다중 삭제 확인",
+                self,
+                "다중 삭제 확인",
                 f"{count}개의 항목을 삭제하시겠습니까?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             )
             if reply != QMessageBox.StandardButton.Yes:
                 return
-        
+
         # 삭제 실행
         for row in rows:
             pid = self.table.item(row.row(), 0).data(Qt.ItemDataRole.UserRole)
             if pid:
                 self.db.soft_delete(pid)  # v10.0: 휴지통으로 이동
-        
+
         self.load_data()
         self.update_ui_state(False)
         self.update_status_bar()
         self.statusBar().showMessage(f"✅ {count}개 항목이 삭제되었습니다.", 2000)
-    
+
     def toggle_pin(self):
         pid = self.get_selected_id()
         if pid:
@@ -1600,7 +1869,7 @@ class MainWindow(QMainWindow):
             status_text = "북마크 추가" if new_status else "북마크 해제"
             self.statusBar().showMessage(f"⭐ {status_text}", 2000)
             self.load_data()
-    
+
     # --- v10.0: 메모 ---
     def edit_note(self):
         pid = self.get_selected_id()
@@ -1613,7 +1882,7 @@ class MainWindow(QMainWindow):
         if ok:
             self.db.set_note(pid, note)
             self.statusBar().showMessage("📝 메모가 저장되었습니다.", 2000)
-    
+
     # --- v10.0: 컬렉션 ---
     def create_collection(self):
         before_ids = {row[0] for row in self.db.get_collections()}
@@ -1634,7 +1903,7 @@ class MainWindow(QMainWindow):
             if idx >= 0:
                 self.collection_filter_combo.setCurrentIndex(idx)
         self.statusBar().showMessage("📁 컬렉션이 생성되었습니다.", 2000)
-    
+
     def move_to_collection(self, collection_id):
         item_ids = self.get_selected_ids()
         if item_ids:
@@ -1647,9 +1916,13 @@ class MainWindow(QMainWindow):
                         moved_count += 1
 
             if collection_id:
-                self.statusBar().showMessage(f"📁 {moved_count}개 항목을 컬렉션으로 이동했습니다.", 2000)
+                self.statusBar().showMessage(
+                    f"📁 {moved_count}개 항목을 컬렉션으로 이동했습니다.", 2000
+                )
             else:
-                self.statusBar().showMessage(f"🚫 {moved_count}개 항목을 컬렉션에서 제거했습니다.", 2000)
+                self.statusBar().showMessage(
+                    f"🚫 {moved_count}개 항목을 컬렉션에서 제거했습니다.", 2000
+                )
             self.refresh_collection_filter_options()
             self.load_data()
 
@@ -1705,14 +1978,16 @@ if __name__ == "__main__":
         if issubclass(exctype, (KeyboardInterrupt, SystemExit)):
             sys.__excepthook__(exctype, value, traceback)
             return
-        
+
         logger.error("Uncaught exception", exc_info=(exctype, value, traceback))
         error_msg = f"{exctype.__name__}: {value}"
-        
+
         # GUI가 살아있다면 메시지 박스 표시
         if QApplication.instance():
-            QMessageBox.critical(None, "Critical Error", f"An unexpected error occurred:\n{error_msg}")
-        
+            QMessageBox.critical(
+                None, "Critical Error", f"An unexpected error occurred:\n{error_msg}"
+            )
+
         sys.__excepthook__(exctype, value, traceback)
 
     sys.excepthook = global_exception_handler
@@ -1721,31 +1996,31 @@ if __name__ == "__main__":
         # HiDPI 지원
         os.environ["QT_AUTO_SCREEN_SCALE_FACTOR"] = "1"
         os.environ["QT_ENABLE_HIGHDPI_SCALING"] = "1"
-        
+
         app = QApplication(sys.argv)
         app.setQuitOnLastWindowClosed(False)
-        
+
         font = QFont("Malgun Gothic", 10)
         font.setStyleHint(QFont.StyleHint.SansSerif)
         app.setFont(font)
 
         # v10.4: CLI 인자 처리
         start_minimized = "--minimized" in sys.argv
-        
+
         window = MainWindow(start_minimized=start_minimized)
-        
+
         if start_minimized:
             # 트레이 실행 알림
             if window.tray_icon:
                 window.tray_icon.showMessage(
-                    "SmartClipboard Pro", 
-                    "백그라운드에서 실행 중입니다.", 
-                    QSystemTrayIcon.MessageIcon.Information, 
-                    2000
+                    "SmartClipboard Pro",
+                    "백그라운드에서 실행 중입니다.",
+                    QSystemTrayIcon.MessageIcon.Information,
+                    2000,
                 )
         else:
             window.show()
-        
+
         # 정상 시작 시 이전 에러 로그 삭제
         error_log_path = os.path.join(APP_DIR, "debug_startup_error.log")
         if os.path.exists(error_log_path):
@@ -1754,10 +2029,11 @@ if __name__ == "__main__":
                 logger.info("이전 에러 로그 정리됨")
             except Exception:
                 pass
-        
+
         sys.exit(app.exec())
     except Exception as e:
         import traceback
+
         error_msg = traceback.format_exc()
         # APP_DIR 기반 절대 경로로 로그 저장 (Windows 시작 시 CWD 문제 해결)
         error_log_path = os.path.join(APP_DIR, "debug_startup_error.log")
@@ -1767,14 +2043,17 @@ if __name__ == "__main__":
         # MessageBox로도 표시 시도 (Qt가 로드되었다면)
         try:
             from PyQt6.QtWidgets import QMessageBox
+
             if not QApplication.instance():
                 app = QApplication(sys.argv)
-            QMessageBox.critical(None, "Startup Error", f"An error occurred:\n{e}\n\nSee {error_log_path} for details.")
+            QMessageBox.critical(
+                None,
+                "Startup Error",
+                f"An error occurred:\n{e}\n\nSee {error_log_path} for details.",
+            )
         except Exception:
             print(f"Critical Error:\n{error_msg}")
-        
+
         # 콘솔 창이 바로 꺼지지 않도록 대기
         input("Press Enter to close...")
         sys.exit(1)
-
-

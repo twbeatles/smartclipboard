@@ -20,7 +20,9 @@ class SymbolInventoryTests(unittest.TestCase):
         self.assertIn('if __name__ == "__main__":', text)
         self.assertIn("run(", text)
 
-        spec = importlib.util.spec_from_file_location("smartclipboard_facade", facade_path)
+        spec = importlib.util.spec_from_file_location(
+            "smartclipboard_facade", facade_path
+        )
         assert spec is not None
         assert spec.loader is not None
         module = importlib.util.module_from_spec(spec)

@@ -122,14 +122,20 @@ def process_snippet_template(text: str) -> str:
     matches = re.findall(random_pattern, text)
     for match in matches:
         length = int(match)
-        random_str = "".join(random.choices(string.ascii_letters + string.digits, k=length))
+        random_str = "".join(
+            random.choices(string.ascii_letters + string.digits, k=length)
+        )
         text = re.sub(r"\{\{random:" + match + r"\}\}", random_str, text, count=1)
 
     return text
 
 
 def _snippet_window(value: object | None) -> _SnippetWindow | None:
-    if value is not None and hasattr(value, "statusBar") and hasattr(value, "refresh_snippet_shortcuts"):
+    if (
+        value is not None
+        and hasattr(value, "statusBar")
+        and hasattr(value, "refresh_snippet_shortcuts")
+    ):
         return cast(_SnippetWindow, value)
     return None
 
@@ -213,7 +219,9 @@ class SnippetDialog(QDialog):
             return
 
         if self.snippet:
-            if self.db.update_snippet(self.snippet[0], name, content, shortcut, category):
+            if self.db.update_snippet(
+                self.snippet[0], name, content, shortcut, category
+            ):
                 self.accept()
             else:
                 QMessageBox.critical(self, "오류", "스니펫 수정에 실패했습니다.")
@@ -247,7 +255,9 @@ class SnippetManagerDialog(QDialog):
 
         self.table = QTableWidget()
         self.table.setColumnCount(4)
-        self.table.setHorizontalHeaderLabels(["이름", "카테고리", "단축키", "내용 미리보기"])
+        self.table.setHorizontalHeaderLabels(
+            ["이름", "카테고리", "단축키", "내용 미리보기"]
+        )
 
         header = self.table.horizontalHeader()
         if header is not None:
@@ -305,7 +315,9 @@ class SnippetManagerDialog(QDialog):
             shortcut_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(row_idx, 2, shortcut_item)
 
-            preview = content.replace("\n", " ")[:50] + ("..." if len(content) > 50 else "")
+            preview = content.replace("\n", " ")[:50] + (
+                "..." if len(content) > 50 else ""
+            )
             self.table.setItem(row_idx, 3, QTableWidgetItem(preview))
 
     def add_snippet(self):
@@ -346,7 +358,9 @@ class SnippetManagerDialog(QDialog):
                     if status_bar_getter is not None:
                         status_bar = status_bar_getter()
                         if status_bar is not None:
-                            status_bar.showMessage("✅ 스니펫이 클립보드에 복사되었습니다.", 2000)
+                            status_bar.showMessage(
+                                "✅ 스니펫이 클립보드에 복사되었습니다.", 2000
+                            )
                 self.close()
                 break
 

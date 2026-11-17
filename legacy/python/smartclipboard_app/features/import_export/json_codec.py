@@ -13,7 +13,9 @@ from smartclipboard_core.limits import IMAGE_CLIPBOARD_MAX_BYTES
 from .reports import append_warning
 
 
-def import_collections_locked(db, cursor, payload, report: dict[str, Any]) -> dict[int, int]:
+def import_collections_locked(
+    db, cursor, payload, report: dict[str, Any]
+) -> dict[int, int]:
     collection_id_map: dict[int, int] = {}
     if not isinstance(payload, list):
         return collection_id_map
@@ -21,7 +23,9 @@ def import_collections_locked(db, cursor, payload, report: dict[str, Any]) -> di
     for entry in payload:
         if not isinstance(entry, dict):
             report["skipped"] += 1
-            append_warning(report, "일부 collection 항목이 잘못된 형식이라 건너뛰었습니다.")
+            append_warning(
+                report, "일부 collection 항목이 잘못된 형식이라 건너뛰었습니다."
+            )
             continue
 
         legacy_id = normalize_collection_lookup_key(entry.get("legacy_id"))
@@ -58,7 +62,9 @@ def normalize_collection_lookup_key(value) -> int | None:
         return None
 
 
-def _normalize_bool_metadata(key: str, value: Any, report: dict[str, Any]) -> int | None:
+def _normalize_bool_metadata(
+    key: str, value: Any, report: dict[str, Any]
+) -> int | None:
     if isinstance(value, bool):
         return 1 if value else 0
     if isinstance(value, int) and value in {0, 1}:
@@ -68,18 +74,26 @@ def _normalize_bool_metadata(key: str, value: Any, report: dict[str, Any]) -> in
         return 1
     if normalized in {"0", "false", "no", "off", "아니오", "n"}:
         return 0
-    append_warning(report, f"일부 항목의 {key} 값이 잘못되어 해당 메타데이터를 무시했습니다.")
+    append_warning(
+        report, f"일부 항목의 {key} 값이 잘못되어 해당 메타데이터를 무시했습니다."
+    )
     return None
 
 
-def _normalize_nonnegative_int_metadata(key: str, value: Any, report: dict[str, Any]) -> int | None:
+def _normalize_nonnegative_int_metadata(
+    key: str, value: Any, report: dict[str, Any]
+) -> int | None:
     if isinstance(value, bool):
-        append_warning(report, f"일부 항목의 {key} 값이 잘못되어 해당 메타데이터를 무시했습니다.")
+        append_warning(
+            report, f"일부 항목의 {key} 값이 잘못되어 해당 메타데이터를 무시했습니다."
+        )
         return None
     try:
         parsed = int(str(value).strip())
     except (TypeError, ValueError):
-        append_warning(report, f"일부 항목의 {key} 값이 잘못되어 해당 메타데이터를 무시했습니다.")
+        append_warning(
+            report, f"일부 항목의 {key} 값이 잘못되어 해당 메타데이터를 무시했습니다."
+        )
         return None
     if parsed < 0:
         append_warning(report, f"일부 항목의 {key} 값이 음수라 0으로 보정했습니다.")
@@ -87,7 +101,12 @@ def _normalize_nonnegative_int_metadata(key: str, value: Any, report: dict[str, 
     return parsed
 
 
-def build_item_metadata(payload: dict[str, Any], collection_id_map: dict[int, int], collections_payload_present: bool, report: dict[str, Any]) -> dict[str, Any]:
+def build_item_metadata(
+    payload: dict[str, Any],
+    collection_id_map: dict[int, int],
+    collections_payload_present: bool,
+    report: dict[str, Any],
+) -> dict[str, Any]:
     metadata: dict[str, Any] = {}
     for key in ("tags", "note", "url_title"):
         if key in payload and payload.get(key) is not None:
@@ -101,7 +120,9 @@ def build_item_metadata(payload: dict[str, Any], collection_id_map: dict[int, in
 
     for key in ("pin_order", "use_count"):
         if key in payload:
-            normalized_int = _normalize_nonnegative_int_metadata(key, payload.get(key), report)
+            normalized_int = _normalize_nonnegative_int_metadata(
+                key, payload.get(key), report
+            )
             if normalized_int is not None:
                 metadata[key] = normalized_int
 
@@ -114,9 +135,13 @@ def build_item_metadata(payload: dict[str, Any], collection_id_map: dict[int, in
         else:
             report["collection_summary"]["cleared"] += 1
             if lookup_key is not None:
-                append_warning(report, "일부 항목의 collection 연결을 찾지 못해 해제했습니다.")
+                append_warning(
+                    report, "일부 항목의 collection 연결을 찾지 못해 해제했습니다."
+                )
             elif payload.get("collection_id") is not None:
-                append_warning(report, "일부 항목의 collection_id 값이 잘못되어 해제했습니다.")
+                append_warning(
+                    report, "일부 항목의 collection_id 값이 잘못되어 해제했습니다."
+                )
         metadata["collection_id"] = remapped_collection_id
 
     return metadata
@@ -143,7 +168,9 @@ def import_json_item_locked(
         image_data_b64 = payload.get("image_data_b64")
         if not image_data_b64:
             report["skipped"] += 1
-            append_warning(report, "이미지 바이너리가 없는 IMAGE 항목을 건너뛰었습니다.")
+            append_warning(
+                report, "이미지 바이너리가 없는 IMAGE 항목을 건너뛰었습니다."
+            )
             return
         try:
             image_data = base64.b64decode(image_data_b64, validate=True)
@@ -160,7 +187,9 @@ def import_json_item_locked(
         file_paths = resolve_file_paths(payload, report=report)
         if not file_paths:
             report["skipped"] += 1
-            append_warning(report, "유효한 로컬 경로가 없는 FILE 항목을 건너뛰었습니다.")
+            append_warning(
+                report, "유효한 로컬 경로가 없는 FILE 항목을 건너뛰었습니다."
+            )
             return
         content = file_content_from_paths(file_paths)
     elif not content:
@@ -168,12 +197,16 @@ def import_json_item_locked(
         return
 
     timestamp = normalize_timestamp(payload.get("timestamp"))
-    item_id, _updated_existing = db._add_item_locked(cursor, content, image_data, item_type, timestamp=timestamp)
+    item_id, _updated_existing = db._add_item_locked(
+        cursor, content, image_data, item_type, timestamp=timestamp
+    )
     if not item_id:
         report["skipped"] += 1
         return
 
-    metadata = build_item_metadata(payload, collection_id_map, collections_payload_present, report)
+    metadata = build_item_metadata(
+        payload, collection_id_map, collections_payload_present, report
+    )
     if metadata:
         db._set_item_metadata_locked(cursor, item_id, **metadata)
     report["imported"] += 1
@@ -227,7 +260,9 @@ def build_json_export_payload(
             image_data = get_item_image_blob(pid)
             if not image_data:
                 report["skipped"] += 1
-                append_warning(report, "이미지 바이너리가 없는 IMAGE 항목을 건너뛰었습니다.")
+                append_warning(
+                    report, "이미지 바이너리가 없는 IMAGE 항목을 건너뛰었습니다."
+                )
                 continue
             payload["image_data_b64"] = base64.b64encode(image_data).decode("ascii")
         elif item_type == "FILE":

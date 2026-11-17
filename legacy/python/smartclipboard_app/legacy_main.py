@@ -22,7 +22,9 @@ from .legacy_payload import (
 
 logger = logging.getLogger(__name__)
 
-LEGACY_IMPL_REQUESTED = os.environ.get("SMARTCLIPBOARD_LEGACY_IMPL", "payload").strip().lower() or "payload"
+LEGACY_IMPL_REQUESTED = (
+    os.environ.get("SMARTCLIPBOARD_LEGACY_IMPL", "payload").strip().lower() or "payload"
+)
 LEGACY_IMPL_ACTIVE = "unknown"
 LEGACY_IMPL_FALLBACK_REASON: str | None = None
 
@@ -33,7 +35,10 @@ def _load_src_impl(reason: str | None = None) -> None:
 
     if reason:
         LEGACY_IMPL_FALLBACK_REASON = reason
-        logger.warning("legacy_main payload load failed, falling back to src implementation: %s", reason)
+        logger.warning(
+            "legacy_main payload load failed, falling back to src implementation: %s",
+            reason,
+        )
 
     src_module = importlib.import_module(".legacy_main_src", __package__)
     exports = getattr(src_module, "__all__", None)
@@ -67,7 +72,9 @@ else:
             payload_path=payload_path,
         )
         if not manifest_ok:
-            raise RuntimeError(manifest_reason or "legacy payload manifest validation failed")
+            raise RuntimeError(
+                manifest_reason or "legacy payload manifest validation failed"
+            )
 
         code = marshal.loads(payload_path.read_bytes())
         exec(code, globals())
@@ -77,4 +84,6 @@ else:
         try:
             _load_src_impl(reason=fallback_reason)
         except Exception as src_exc:
-            raise RuntimeError("legacy_main payload failed and src fallback also failed") from src_exc
+            raise RuntimeError(
+                "legacy_main payload failed and src fallback also failed"
+            ) from src_exc

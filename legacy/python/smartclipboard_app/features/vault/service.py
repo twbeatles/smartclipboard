@@ -37,7 +37,9 @@ class SecureVaultManager:
             return False
         fernet = Fernet(key)
         verification = fernet.encrypt(b"VAULT_VERIFIED")
-        if not store_vault_bootstrap(self.db, base64.b64encode(salt).decode(), verification.decode(), self.logger):
+        if not store_vault_bootstrap(
+            self.db, base64.b64encode(salt).decode(), verification.decode(), self.logger
+        ):
             self.fernet = None
             self.is_unlocked = False
             return False
@@ -68,13 +70,17 @@ class SecureVaultManager:
         with self.db.lock:
             try:
                 cursor = self.db.conn.cursor()
-                cursor.execute("SELECT id, encrypted_content FROM secure_vault ORDER BY id")
+                cursor.execute(
+                    "SELECT id, encrypted_content FROM secure_vault ORDER BY id"
+                )
                 vault_rows = cursor.fetchall()
 
                 reencrypted: list[tuple[bytes, int]] = []
                 for item_id, encrypted_content in vault_rows:
                     decrypted = old_fernet.decrypt(encrypted_content).decode()
-                    reencrypted.append((new_fernet.encrypt(decrypted.encode()), item_id))
+                    reencrypted.append(
+                        (new_fernet.encrypt(decrypted.encode()), item_id)
+                    )
 
                 cursor.execute("BEGIN")
                 for encrypted_content, item_id in reencrypted:
@@ -171,7 +177,10 @@ class SecureVaultManager:
                 cursor = self.db.conn.cursor()
                 cursor.execute("BEGIN")
                 cursor.execute("DELETE FROM secure_vault")
-                cursor.execute("DELETE FROM settings WHERE key IN (?, ?)", ("vault_salt", "vault_verification"))
+                cursor.execute(
+                    "DELETE FROM settings WHERE key IN (?, ?)",
+                    ("vault_salt", "vault_verification"),
+                )
                 self.db.conn.commit()
             except Exception as exc:
                 self.db.conn.rollback()

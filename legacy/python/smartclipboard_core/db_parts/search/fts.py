@@ -11,7 +11,9 @@ class SearchFtsMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='history_fts'")
+                cursor.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='history_fts'"
+                )
                 exists = cursor.fetchone() is not None
 
                 if not exists:

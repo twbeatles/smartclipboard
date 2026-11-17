@@ -29,7 +29,9 @@ DEFAULT_HOTKEYS = {
 class _HotkeyParent(Protocol):
     _last_hotkey_error: str
 
-    def register_hotkeys(self, hotkeys_override=None, persist: bool = False) -> bool: ...
+    def register_hotkeys(
+        self, hotkeys_override=None, persist: bool = False
+    ) -> bool: ...
 
 
 def _hotkey_parent(value: object | None) -> _HotkeyParent | None:
@@ -62,9 +64,15 @@ class HotkeySettingsDialog(QDialog):
             self.db.set_setting("hotkeys", json.dumps(parsed))
 
         return {
-            "show_main": str(parsed.get("show_main", self.default_hotkeys["show_main"])),
-            "show_mini": str(parsed.get("show_mini", self.default_hotkeys["show_mini"])),
-            "paste_last": str(parsed.get("paste_last", self.default_hotkeys["paste_last"])),
+            "show_main": str(
+                parsed.get("show_main", self.default_hotkeys["show_main"])
+            ),
+            "show_mini": str(
+                parsed.get("show_mini", self.default_hotkeys["show_mini"])
+            ),
+            "paste_last": str(
+                parsed.get("paste_last", self.default_hotkeys["paste_last"])
+            ),
         }
 
     def init_ui(self):
@@ -121,12 +129,17 @@ class HotkeySettingsDialog(QDialog):
             try:
                 ok = parent.register_hotkeys(hotkeys_override=hotkeys, persist=True)
                 if not ok:
-                    message = getattr(parent, "_last_hotkey_error", "") or "핫키 적용에 실패했습니다."
+                    message = (
+                        getattr(parent, "_last_hotkey_error", "")
+                        or "핫키 적용에 실패했습니다."
+                    )
                     QMessageBox.warning(self, "설정 실패", message)
                     return
             except Exception as exc:
                 self.logger.warning("Hotkey apply error: %s", exc)
-                QMessageBox.warning(self, "설정 실패", f"핫키 적용에 실패했습니다.\n{exc}")
+                QMessageBox.warning(
+                    self, "설정 실패", f"핫키 적용에 실패했습니다.\n{exc}"
+                )
                 return
         else:
             self.db.set_setting("hotkeys", json.dumps(hotkeys))

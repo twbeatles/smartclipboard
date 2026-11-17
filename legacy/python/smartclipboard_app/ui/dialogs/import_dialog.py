@@ -142,7 +142,9 @@ class ImportDialog(QDialog):
 
         report = getattr(self.export_manager, "last_import_report", {}) or {}
         if count >= 0 and report.get("success"):
-            QMessageBox.information(self, "불러오기 완료", self._build_import_summary(report))
+            QMessageBox.information(
+                self, "불러오기 완료", self._build_import_summary(report)
+            )
             self.accept()
         else:
             QMessageBox.critical(self, "오류", self._build_import_error(report))

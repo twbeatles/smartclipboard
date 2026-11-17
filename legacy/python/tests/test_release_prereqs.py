@@ -71,7 +71,7 @@ class SpecGuardTests(unittest.TestCase):
 
     def test_dunder_file_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            spec = self._write(tmp, 'SPEC_DIR = Path(__file__).parent\n')
+            spec = self._write(tmp, "SPEC_DIR = Path(__file__).parent\n")
             error = check_spec_no_dunder_file(spec)
             self.assertIsNotNone(error)
 
@@ -110,9 +110,7 @@ class WorkflowGuardTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             workflow = self._write(tmp, "package-smoke.yml", "run: pyinstaller\n")
             self.assertIsNotNone(check_package_smoke_workdir(workflow))
-            workflow.write_text(
-                "working-directory: legacy/python\n", encoding="utf-8"
-            )
+            workflow.write_text("working-directory: legacy/python\n", encoding="utf-8")
             self.assertIsNone(check_package_smoke_workdir(workflow))
 
     def test_required_files_detects_missing(self) -> None:

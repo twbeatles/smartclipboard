@@ -45,9 +45,13 @@ class MigrationCollectionsTests(unittest.TestCase):
 
         item_id = self.src_db.add_item("collection-migrate-item", None, "TEXT")
         self.assertTrue(item_id)
-        self.src_db.set_item_metadata(item_id, collection_id=collection_id, tags="alpha", note="memo")
+        self.src_db.set_item_metadata(
+            item_id, collection_id=collection_id, tags="alpha", note="memo"
+        )
 
-        exported_count = self.src_manager.export_json(self.export_path, include_metadata=True)
+        exported_count = self.src_manager.export_json(
+            self.export_path, include_metadata=True
+        )
         self.assertEqual(exported_count, 1)
 
         with open(self.export_path, "r", encoding="utf-8") as f:
@@ -65,8 +69,12 @@ class MigrationCollectionsTests(unittest.TestCase):
 
         item_id = self.src_db.add_item("remap-target", None, "TEXT")
         self.assertTrue(item_id)
-        self.src_db.set_item_metadata(item_id, collection_id=collection_id, tags="migrate")
-        self.assertEqual(self.src_manager.export_json(self.export_path, include_metadata=True), 1)
+        self.src_db.set_item_metadata(
+            item_id, collection_id=collection_id, tags="migrate"
+        )
+        self.assertEqual(
+            self.src_manager.export_json(self.export_path, include_metadata=True), 1
+        )
 
         imported = self.dst_manager.import_json(self.export_path)
         self.assertEqual(imported, 1)
@@ -78,7 +86,9 @@ class MigrationCollectionsTests(unittest.TestCase):
 
         with self.dst_db.lock:
             cursor = self.dst_db.conn.cursor()
-            cursor.execute("SELECT collection_id FROM history WHERE content = ?", ("remap-target",))
+            cursor.execute(
+                "SELECT collection_id FROM history WHERE content = ?", ("remap-target",)
+            )
             row = cursor.fetchone()
             self.assertIsNotNone(row)
             restored_collection_id = row[0]
@@ -95,7 +105,9 @@ class MigrationCollectionsTests(unittest.TestCase):
             orphan_count = cursor.fetchone()[0]
         self.assertEqual(orphan_count, 0)
 
-    def test_import_json_without_collections_payload_clears_orphan_collection_reference(self):
+    def test_import_json_without_collections_payload_clears_orphan_collection_reference(
+        self,
+    ):
         old_payload = {
             "app": "SmartClipboard Pro",
             "version": "10.6",
@@ -117,7 +129,9 @@ class MigrationCollectionsTests(unittest.TestCase):
 
         with self.dst_db.lock:
             cursor = self.dst_db.conn.cursor()
-            cursor.execute("SELECT collection_id FROM history WHERE content = ?", ("legacy-item",))
+            cursor.execute(
+                "SELECT collection_id FROM history WHERE content = ?", ("legacy-item",)
+            )
             row = cursor.fetchone()
         self.assertIsNotNone(row)
         self.assertIsNone(row[0])

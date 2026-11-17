@@ -11,12 +11,20 @@ _HORIZONTAL_WS = re.compile(r"[^\S\n\r]+")
 _NEWLINES = re.compile(r"\r\n|\r|\n")
 
 
-def _text_result(value: str, *, preview: bool = False, copy: bool = True) -> ActionResult:
-    return ActionResult(kind="text", value=value, preview=preview, copy_to_clipboard=copy)
+def _text_result(
+    value: str, *, preview: bool = False, copy: bool = True
+) -> ActionResult:
+    return ActionResult(
+        kind="text", value=value, preview=preview, copy_to_clipboard=copy
+    )
 
 
 def _has_text(context: ActionContext) -> bool:
-    return bool(context.raw_text) and context.content_type not in {"image", "file", "files"}
+    return bool(context.raw_text) and context.content_type not in {
+        "image",
+        "file",
+        "files",
+    }
 
 
 def _trim(context: ActionContext) -> ActionResult:
@@ -69,7 +77,14 @@ def _normalize_newlines(context: ActionContext) -> ActionResult:
 
 def register_text_actions(registry) -> None:
     specs = (
-        ("text.trim", "앞뒤 공백 제거", "앞뒤 whitespace를 제거합니다.", 80, _trim, lambda c: _has_text(c) and c.raw_text != c.raw_text.strip()),
+        (
+            "text.trim",
+            "앞뒤 공백 제거",
+            "앞뒤 whitespace를 제거합니다.",
+            80,
+            _trim,
+            lambda c: _has_text(c) and c.raw_text != c.raw_text.strip(),
+        ),
         (
             "text.collapse_spaces",
             "연속 공백 줄이기",
@@ -92,7 +107,10 @@ def register_text_actions(registry) -> None:
             "비어 있는 줄을 삭제합니다.",
             65,
             _remove_blank_lines,
-            lambda c: _has_text(c) and any(line.strip() == "" for line in c.raw_text.split("\n")),
+            lambda c: (
+                _has_text(c)
+                and any(line.strip() == "" for line in c.raw_text.split("\n"))
+            ),
         ),
         (
             "text.dedupe_lines",
@@ -100,7 +118,10 @@ def register_text_actions(registry) -> None:
             "순서를 유지한 채 같은 줄을 제거합니다.",
             60,
             _dedupe_lines,
-            lambda c: _has_text(c) and len(c.raw_text.split("\n")) != len(set(c.raw_text.split("\n"))),
+            lambda c: (
+                _has_text(c)
+                and len(c.raw_text.split("\n")) != len(set(c.raw_text.split("\n")))
+            ),
         ),
         (
             "text.sort_lines",

@@ -8,7 +8,9 @@ _PREVIEW_LENGTH = 300
 
 
 class ActionExecutor:
-    def execute(self, action: ClipboardPaletteAction, context: ActionContext) -> ActionResult:
+    def execute(
+        self, action: ClipboardPaletteAction, context: ActionContext
+    ) -> ActionResult:
         try:
             if context.is_sensitive and getattr(action, "network_required", False):
                 return ActionResult(
@@ -37,7 +39,10 @@ class ActionExecutor:
         preview = bool(result.preview)
         if result.kind in {"qr"}:
             preview = True
-        if result.kind == "info" and (result.metadata or {}).get("async") == "fetch_title":
+        if (
+            result.kind == "info"
+            and (result.metadata or {}).get("async") == "fetch_title"
+        ):
             preview = True
         if result.kind == "text" and len(result.value or "") >= _PREVIEW_LENGTH:
             preview = True

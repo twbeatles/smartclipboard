@@ -47,9 +47,16 @@ def fetch_title_logic(url, item_id=None):
     response = None
     try:
         if requests is None or BeautifulSoup is None:
-            return {"title": None, "item_id": item_id, "url": url, "error": "web libraries unavailable"}
+            return {
+                "title": None,
+                "item_id": item_id,
+                "url": url,
+                "error": "web libraries unavailable",
+            }
         current_url = url
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        }
         for _redirect_index in range(TITLE_FETCH_MAX_REDIRECTS + 1):
             # This preflight blocks obvious SSRF targets before each request and after redirects.
             # requests still performs its own DNS lookup, so DNS rebinding is documented as residual risk.
@@ -69,7 +76,12 @@ def fetch_title_logic(url, item_id=None):
             if 300 <= response.status_code < 400:
                 location = str(response.headers.get("Location", "") or "").strip()
                 if not location:
-                    return {"title": None, "item_id": item_id, "url": url, "error": "redirect missing location"}
+                    return {
+                        "title": None,
+                        "item_id": item_id,
+                        "url": url,
+                        "error": "redirect missing location",
+                    }
                 next_url = normalize_extracted_url(urljoin(current_url, location))
                 response.close()
                 response = None
@@ -79,7 +91,12 @@ def fetch_title_logic(url, item_id=None):
             response.raise_for_status()
             content_type = str(response.headers.get("Content-Type", "") or "").lower()
             if content_type and "html" not in content_type:
-                return {"title": None, "item_id": item_id, "url": url, "error": f"unsupported content type: {content_type}"}
+                return {
+                    "title": None,
+                    "item_id": item_id,
+                    "url": url,
+                    "error": f"unsupported content type: {content_type}",
+                }
 
             html_chunks: list[bytes] = []
             bytes_read = 0
@@ -95,12 +112,24 @@ def fetch_title_logic(url, item_id=None):
                 if bytes_read >= TITLE_FETCH_MAX_BYTES:
                     break
 
-            html_text = b"".join(html_chunks).decode(response.encoding or "utf-8", errors="replace")
+            html_text = b"".join(html_chunks).decode(
+                response.encoding or "utf-8", errors="replace"
+            )
             soup = BeautifulSoup(html_text, "html.parser")
             title = soup.title.string if soup.title else None
-            return {"title": title.strip() if title else None, "item_id": item_id, "url": url, "final_url": current_url}
+            return {
+                "title": title.strip() if title else None,
+                "item_id": item_id,
+                "url": url,
+                "final_url": current_url,
+            }
 
-        return {"title": None, "item_id": item_id, "url": url, "error": "too many redirects"}
+        return {
+            "title": None,
+            "item_id": item_id,
+            "url": url,
+            "error": "too many redirects",
+        }
     except Exception as exc:
         logger.debug("Fetch title error: %s", exc)
         return {"title": None, "item_id": item_id, "url": url, "error": str(exc)}

@@ -81,7 +81,9 @@ def _parse_int_setting(value: object, default: int, minimum: int, maximum: int) 
 
 
 class SettingsDialog(QDialog):
-    def __init__(self, parent, db, current_theme, themes=None, max_history=100, logger_=None):
+    def __init__(
+        self, parent, db, current_theme, themes=None, max_history=100, logger_=None
+    ):
         super().__init__(parent)
         self.db = db
         self.current_theme = current_theme
@@ -171,7 +173,11 @@ class SettingsDialog(QDialog):
             current_theme_idx = theme_keys.index(self.current_theme)
         else:
             current_theme_idx = 0
-            self.logger.warning("Unknown theme setting '%s'; using '%s'", self.current_theme, theme_keys[0])
+            self.logger.warning(
+                "Unknown theme setting '%s'; using '%s'",
+                self.current_theme,
+                theme_keys[0],
+            )
         self.theme_combo.setCurrentIndex(current_theme_idx)
         theme_layout.addRow("테마 선택:", self.theme_combo)
         general_layout.addWidget(theme_group)
@@ -181,10 +187,16 @@ class SettingsDialog(QDialog):
         self.max_history_spin = QSpinBox()
         self.max_history_spin.setRange(10, 500)
         max_history_raw = self.db.get_setting("max_history", self.max_history)
-        self.max_history_spin.setValue(_parse_int_setting(max_history_raw, int(self.max_history), 10, 500))
-        self.max_history_spin.setToolTip("값을 줄이면 제한을 초과한 고정되지 않은 오래된 항목이 영구 삭제됩니다.")
+        self.max_history_spin.setValue(
+            _parse_int_setting(max_history_raw, int(self.max_history), 10, 500)
+        )
+        self.max_history_spin.setToolTip(
+            "값을 줄이면 제한을 초과한 고정되지 않은 오래된 항목이 영구 삭제됩니다."
+        )
         history_layout.addRow("최대 저장 개수:", self.max_history_spin)
-        self.max_history_warning = QLabel("값을 줄이면 제한을 초과한 고정되지 않은 오래된 항목이 영구 삭제됩니다.")
+        self.max_history_warning = QLabel(
+            "값을 줄이면 제한을 초과한 고정되지 않은 오래된 항목이 영구 삭제됩니다."
+        )
         self.max_history_warning.setWordWrap(True)
         history_layout.addRow("", self.max_history_warning)
         general_layout.addWidget(history_group)
@@ -193,8 +205,12 @@ class SettingsDialog(QDialog):
         mini_window_layout = QFormLayout(mini_window_group)
         self.mini_window_enabled = QCheckBox("미니 클립보드 창 활성화")
         mini_enabled_raw = self.db.get_setting("mini_window_enabled", "true")
-        self.mini_window_enabled.setChecked(_parse_bool_setting(mini_enabled_raw, default=True))
-        self.mini_window_enabled.setToolTip("비활성화하면 Alt+V 단축키로 미니 창이 열리지 않습니다.")
+        self.mini_window_enabled.setChecked(
+            _parse_bool_setting(mini_enabled_raw, default=True)
+        )
+        self.mini_window_enabled.setToolTip(
+            "비활성화하면 Alt+V 단축키로 미니 창이 열리지 않습니다."
+        )
         mini_window_layout.addRow(self.mini_window_enabled)
         general_layout.addWidget(mini_window_group)
 
@@ -264,7 +280,12 @@ class SettingsDialog(QDialog):
             return False
         read_back = self.db.get_setting(key, None)
         if not self._setting_value_matches(value, read_back):
-            self.logger.warning("Setting read-back mismatch for %s: expected=%r actual=%r", key, value, read_back)
+            self.logger.warning(
+                "Setting read-back mismatch for %s: expected=%r actual=%r",
+                key,
+                value,
+                read_back,
+            )
             return False
         return True
 
@@ -284,7 +305,9 @@ class SettingsDialog(QDialog):
             10,
             500,
         )
-        previous_mini_enabled = str(self.db.get_setting("mini_window_enabled", "true") or "true")
+        previous_mini_enabled = str(
+            self.db.get_setting("mini_window_enabled", "true") or "true"
+        )
         new_max_history = self.max_history_spin.value()
 
         if not self._save_and_verify_setting("theme", selected_theme):
@@ -322,12 +345,19 @@ class SettingsDialog(QDialog):
                 self._show_setting_save_error("mini_window_enabled")
                 return
             if hotkey_parent is not None and hotkey_parent.register_hotkeys() is False:
-                if not self._save_and_verify_setting("mini_window_enabled", previous_mini_enabled):
+                if not self._save_and_verify_setting(
+                    "mini_window_enabled", previous_mini_enabled
+                ):
                     self._show_setting_save_error("mini_window_enabled")
                     return
                 hotkey_parent.register_hotkeys()
-                self.mini_window_enabled.setChecked(_parse_bool_setting(previous_mini_enabled, default=True))
-                hotkey_error = getattr(hotkey_parent, "_last_hotkey_error", "") or "unknown hotkey registration error"
+                self.mini_window_enabled.setChecked(
+                    _parse_bool_setting(previous_mini_enabled, default=True)
+                )
+                hotkey_error = (
+                    getattr(hotkey_parent, "_last_hotkey_error", "")
+                    or "unknown hotkey registration error"
+                )
                 hotkey_warning = (
                     "설정 저장은 완료됐지만 미니 창 핫키 재적용에 실패해 해당 설정만 되돌렸습니다.\n\n"
                     f"오류: {hotkey_error}"
@@ -346,14 +376,18 @@ class SettingsDialog(QDialog):
                 if parent is not None and hasattr(parent, "update_status_bar"):
                     parent.update_status_bar()
             except Exception as cleanup_exc:
-                self.logger.warning("Immediate cleanup after max_history change failed: %s", cleanup_exc)
+                self.logger.warning(
+                    "Immediate cleanup after max_history change failed: %s", cleanup_exc
+                )
 
         if selected_theme != current_theme:
             theme_parent = _theme_parent(self.parent())
             if theme_parent is not None:
                 theme_parent.change_theme(selected_theme)
             if not hotkey_warning:
-                QMessageBox.information(self, "테마 변경", "설정한 테마가 적용되었습니다.")
+                QMessageBox.information(
+                    self, "테마 변경", "설정한 테마가 적용되었습니다."
+                )
 
         if hotkey_warning:
             QMessageBox.warning(self, "일부 설정 되돌림", hotkey_warning)

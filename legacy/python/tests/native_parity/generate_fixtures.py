@@ -62,10 +62,18 @@ def build_synthetic_db(target_path: Path = SYNTHETIC_DB_PATH) -> Path:
         collection_id=col1,
     )
 
-    id_text2 = db.add_item("Quick brown fox jumps over the lazy dog 12345", None, "TEXT")
-    db.set_item_metadata(id_text2, tags="English, Sample", bookmark=0, pinned=1, pin_order=1)
+    id_text2 = db.add_item(
+        "Quick brown fox jumps over the lazy dog 12345", None, "TEXT"
+    )
+    db.set_item_metadata(
+        id_text2, tags="English, Sample", bookmark=0, pinned=1, pin_order=1
+    )
 
-    id_text3 = db.add_item("한국어 검색 테스트: 전문 검색 인덱스가 정상 작동하는지 확인합니다.", None, "TEXT")
+    id_text3 = db.add_item(
+        "한국어 검색 테스트: 전문 검색 인덱스가 정상 작동하는지 확인합니다.",
+        None,
+        "TEXT",
+    )
     db.set_item_metadata(id_text3, tags="검색, 테스트", bookmark=1, collection_id=col3)
 
     # 2.2 LINK
@@ -88,7 +96,9 @@ def build_synthetic_db(target_path: Path = SYNTHETIC_DB_PATH) -> Path:
     # 2.4 CODE
     code_content = "def calculate_hash(content: str) -> str:\n    return hashlib.sha256(content.encode()).hexdigest()"
     id_code = db.add_item(code_content, None, "CODE")
-    db.set_item_metadata(id_code, tags="Python, Crypto", note="해시 유틸리티 함수", collection_id=col3)
+    db.set_item_metadata(
+        id_code, tags="Python, Crypto", note="해시 유틸리티 함수", collection_id=col3
+    )
 
     # 2.5 IMAGE
     id_img = db.add_item("이미지 [1x1]", TINY_PNG_BYTES, "IMAGE")
@@ -98,11 +108,20 @@ def build_synthetic_db(target_path: Path = SYNTHETIC_DB_PATH) -> Path:
     file_list = [r"C:\Windows\notepad.exe", r"C:\Windows\explorer.exe"]
     normalized_file_content = file_content_from_paths(file_list)
     id_file = db.add_item(normalized_file_content, None, "FILE")
-    db.set_item_metadata(id_file, tags="System, Executables", note="윈도우 기본 실행 파일")
+    db.set_item_metadata(
+        id_file, tags="System, Executables", note="윈도우 기본 실행 파일"
+    )
 
     # 3. Add Snippets
-    db.add_snippet("이메일 서명", "감사합니다.\nSmartClipboard 팀 드림", "Alt+Shift+1", "업무")
-    db.add_snippet("템플릿 응답", "문의주신 사항을 신속히 확인하여 답변드리겠습니다.", "Alt+Shift+2", "고객지원")
+    db.add_snippet(
+        "이메일 서명", "감사합니다.\nSmartClipboard 팀 드림", "Alt+Shift+1", "업무"
+    )
+    db.add_snippet(
+        "템플릿 응답",
+        "문의주신 사항을 신속히 확인하여 답변드리겠습니다.",
+        "Alt+Shift+2",
+        "고객지원",
+    )
 
     # 4. Add Copy Rules
     with db.lock:
@@ -126,10 +145,22 @@ def build_synthetic_db(target_path: Path = SYNTHETIC_DB_PATH) -> Path:
         )
 
         # 6. Add Settings
-        cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("theme", "Ocean"))
-        cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("max_history", "200"))
-        cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("hotkey_main", "Alt+V"))
-        cur.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("hotkey_mini", "Ctrl+Shift+V"))
+        cur.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+            ("theme", "Ocean"),
+        )
+        cur.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+            ("max_history", "200"),
+        )
+        cur.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+            ("hotkey_main", "Alt+V"),
+        )
+        cur.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+            ("hotkey_mini", "Ctrl+Shift+V"),
+        )
 
         # Fixed dummy vault settings (16-byte zero salt for deterministic fixture testing)
         fixed_salt = b"\x01" * 16
@@ -150,7 +181,9 @@ def build_synthetic_db(target_path: Path = SYNTHETIC_DB_PATH) -> Path:
 
         # 8. Soft Delete an item into Trash (deleted_history)
         del_item_id = db.add_item("삭제되어 휴지통에 보관된 임시 메모", None, "TEXT")
-        db.set_item_metadata(del_item_id, tags="임시, 삭제대상", note="휴지통 복원 테스트용")
+        db.set_item_metadata(
+            del_item_id, tags="임시, 삭제대상", note="휴지통 복원 테스트용"
+        )
         db.soft_delete(del_item_id)
 
         db.conn.commit()
@@ -163,7 +196,9 @@ def build_synthetic_db(target_path: Path = SYNTHETIC_DB_PATH) -> Path:
         cur = db.conn.cursor()
         cur.execute("PRAGMA integrity_check")
         check_res = cur.fetchone()
-        assert check_res and check_res[0] == "ok", f"Integrity check failed: {check_res}"
+        assert check_res and check_res[0] == "ok", (
+            f"Integrity check failed: {check_res}"
+        )
         cur.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     db.conn.close()
@@ -172,4 +207,6 @@ def build_synthetic_db(target_path: Path = SYNTHETIC_DB_PATH) -> Path:
 
 if __name__ == "__main__":
     db_path = build_synthetic_db()
-    print(f"[OK] Synthetic DB fixture generated successfully at: {db_path} (size={db_path.stat().st_size} bytes)")
+    print(
+        f"[OK] Synthetic DB fixture generated successfully at: {db_path} (size={db_path.stat().st_size} bytes)"
+    )

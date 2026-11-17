@@ -22,7 +22,9 @@ def _global_exception_handler(exctype, value, tb):
     logger.error("Uncaught exception", exc_info=(exctype, value, tb))
     error_msg = f"{exctype.__name__}: {value}"
     if QApplication.instance():
-        QMessageBox.critical(None, "Critical Error", f"An unexpected error occurred:\n{error_msg}")
+        QMessageBox.critical(
+            None, "Critical Error", f"An unexpected error occurred:\n{error_msg}"
+        )
     sys.__excepthook__(exctype, value, tb)
 
 
@@ -41,7 +43,9 @@ def run(argv: list[str] | None = None) -> int:
     if "--smoke" in argv:
         from smartclipboard_core.config import Config
 
-        logger.info("Running SmartClipboard smoke check (version=%s)...", Config.VERSION)
+        logger.info(
+            "Running SmartClipboard smoke check (version=%s)...", Config.VERSION
+        )
         assert Config.VERSION
         assert Config.UPDATE_PUBLIC_KEY_B64
         # Windowed PyInstaller builds do not report a readable process exit
@@ -94,8 +98,11 @@ def run(argv: list[str] | None = None) -> int:
         try:
             if not QApplication.instance():
                 _app = QApplication(argv)
-            QMessageBox.critical(None, "Startup Error", f"An error occurred:\n{exc}\n\nSee {error_log_path} for details.")
+            QMessageBox.critical(
+                None,
+                "Startup Error",
+                f"An error occurred:\n{exc}\n\nSee {error_log_path} for details.",
+            )
         except Exception:
             print(f"Critical Error:\n{error_msg}")
         return 1
-

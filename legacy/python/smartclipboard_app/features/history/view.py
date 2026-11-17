@@ -19,7 +19,9 @@ def load_data_impl(self, THEMES, logger):
     try:
         items = self._get_display_items()
         self._last_display_count = len(items)
-        self._last_search_query = self.search_input.text() if hasattr(self, "search_input") else ""
+        self._last_search_query = (
+            self.search_input.text() if hasattr(self, "search_input") else ""
+        )
 
         if (
             getattr(self, "_last_search_query", "").strip()
@@ -27,7 +29,9 @@ def load_data_impl(self, THEMES, logger):
             and not getattr(self, "_search_fallback_notified", False)
         ):
             self._search_fallback_notified = True
-            self.statusBar().showMessage("⚠️ 고급 검색 오류로 일반 검색으로 전환했습니다.", 2500)
+            self.statusBar().showMessage(
+                "⚠️ 고급 검색 오류로 일반 검색으로 전환했습니다.", 2500
+            )
 
         self.is_data_dirty = False
         self.table.setUpdatesEnabled(False)
@@ -69,19 +73,27 @@ def get_display_items_impl(self):
         if tag_filter:
             items = self.db.get_items_by_tag(tag_filter)
             if search_query:
-                items = [i for i in items if search_query.lower() in (i[1] or "").lower()]
+                items = [
+                    i for i in items if search_query.lower() in (i[1] or "").lower()
+                ]
         elif uncategorized and hasattr(self.db, "get_items_uncategorized"):
             items = self.db.get_items_uncategorized()
             if search_query:
-                items = [i for i in items if search_query.lower() in (i[1] or "").lower()]
+                items = [
+                    i for i in items if search_query.lower() in (i[1] or "").lower()
+                ]
         elif collection_id is not None:
             items = self.db.get_items_by_collection(collection_id)
             if search_query:
-                items = [i for i in items if search_query.lower() in (i[1] or "").lower()]
+                items = [
+                    i for i in items if search_query.lower() in (i[1] or "").lower()
+                ]
         elif bookmarked:
             items = self.db.get_bookmarked_items()
             if search_query:
-                items = [i for i in items if search_query.lower() in (i[1] or "").lower()]
+                items = [
+                    i for i in items if search_query.lower() in (i[1] or "").lower()
+                ]
         else:
             items = self.db.get_items(search_query, filter_type)
 
@@ -91,6 +103,7 @@ def get_display_items_impl(self):
     )
 
     if items and should_apply_client_sort:
+
         def get_sort_key(item):
             _pid, content, ptype, timestamp, _pinned, use_count, _pin_order = item
             col = self.sort_column
@@ -125,9 +138,15 @@ def show_empty_state_impl(self, theme):
     elif self.current_tag_filter:
         empty_msg = f"🏷️ '{self.current_tag_filter}' 태그가 없습니다\n\n항목을 선택하고 마우스 오른쪽 버튼으로 태그를 추가하세요"
     elif getattr(self, "current_collection_filter", "__all__") == "__uncategorized__":
-        empty_msg = "🧺 미분류 항목이 없습니다\n\n컬렉션에서 제거된 항목만 이 필터에 표시됩니다"
+        empty_msg = (
+            "🧺 미분류 항목이 없습니다\n\n컬렉션에서 제거된 항목만 이 필터에 표시됩니다"
+        )
     elif isinstance(getattr(self, "current_collection_filter", "__all__"), int):
-        current_collection_label = self.collection_filter_combo.currentText() if hasattr(self, "collection_filter_combo") else "선택한 컬렉션"
+        current_collection_label = (
+            self.collection_filter_combo.currentText()
+            if hasattr(self, "collection_filter_combo")
+            else "선택한 컬렉션"
+        )
         empty_msg = f"📁 '{current_collection_label}'에 항목이 없습니다\n\n항목을 우클릭하여 컬렉션으로 이동해보세요"
     else:
         empty_msg = "📋  클립보드 히스토리가 비어 있습니다\n"
@@ -192,7 +211,9 @@ def populate_table_impl(self, items, theme, TYPE_ICONS):
         elif ptype == "CODE":
             content_item.setForeground(QColor(theme["success"]))
         elif ptype == "COLOR":
-            content_item.setForeground(QColor(content) if content.startswith("#") else QColor(theme["warning"]))
+            content_item.setForeground(
+                QColor(content) if content.startswith("#") else QColor(theme["warning"])
+            )
         elif ptype == "FILE":
             content_item.setForeground(QColor(theme["primary"]))
 
@@ -251,7 +272,13 @@ def on_selection_changed_impl(self, HAS_QRCODE, THEMES):
             pixmap.loadFromData(blob)
             w, h = self.detail_image_lbl.width(), self.detail_image_lbl.height()
             if w > 0 and h > 0:
-                self.detail_image_lbl.setPixmap(pixmap.scaled(QSize(w - 10, h - 10), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+                self.detail_image_lbl.setPixmap(
+                    pixmap.scaled(
+                        QSize(w - 10, h - 10),
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    )
+                )
             else:
                 self.detail_image_lbl.setPixmap(pixmap)
             self.tools_layout_visible(False)
@@ -262,14 +289,18 @@ def on_selection_changed_impl(self, HAS_QRCODE, THEMES):
                 self.btn_qr.setEnabled(False)
         elif ptype == "FILE":
             self.detail_stack.setCurrentIndex(0)
-            self.detail_text.setPlainText(build_file_paths_detail_text(file_paths_from_content(content)))
+            self.detail_text.setPlainText(
+                build_file_paths_detail_text(file_paths_from_content(content))
+            )
             self.tools_layout_visible(False)
             self.btn_save_img.setVisible(False)
             self.btn_link.setEnabled(False)
             self.btn_google.setEnabled(False)
             if HAS_QRCODE:
                 self.btn_qr.setEnabled(False)
-            self.detail_text.setStyleSheet(f"background-color: {theme['surface_variant']}; color: {theme['text']}; border: 2px solid {theme['border']};")
+            self.detail_text.setStyleSheet(
+                f"background-color: {theme['surface_variant']}; color: {theme['text']}; border: 2px solid {theme['border']};"
+            )
         else:
             self.detail_stack.setCurrentIndex(0)
             self.detail_text.setPlainText(content)
@@ -280,9 +311,13 @@ def on_selection_changed_impl(self, HAS_QRCODE, THEMES):
             if HAS_QRCODE:
                 self.btn_qr.setEnabled(True)
             if ptype == "COLOR" and content.startswith("#"):
-                self.detail_text.setStyleSheet(f"background-color: {content}; color: {'black' if self.is_light_color(content) else 'white'};")
+                self.detail_text.setStyleSheet(
+                    f"background-color: {content}; color: {'black' if self.is_light_color(content) else 'white'};"
+                )
             else:
-                self.detail_text.setStyleSheet(f"background-color: {theme['surface_variant']}; color: {theme['text']}; border: 2px solid {theme['border']};")
+                self.detail_text.setStyleSheet(
+                    f"background-color: {theme['surface_variant']}; color: {theme['text']}; border: 2px solid {theme['border']};"
+                )
 
         self.btn_copy.setEnabled(True)
         self.btn_pin.setEnabled(True)

@@ -24,7 +24,9 @@ def parse_timestamp(timestamp):
         try:
             parsed = datetime.datetime.strptime(raw_value, "%Y-%m-%d %H:%M:%S")
         except ValueError:
-            iso_value = raw_value[:-1] + "+00:00" if raw_value.endswith("Z") else raw_value
+            iso_value = (
+                raw_value[:-1] + "+00:00" if raw_value.endswith("Z") else raw_value
+            )
             try:
                 parsed = datetime.datetime.fromisoformat(iso_value)
             except ValueError:
@@ -81,7 +83,9 @@ def resolve_file_paths(payload: dict, report: dict | None = None) -> list[str]:
         normalized_paths.append(normalized)
 
     if rejected_count and report is not None:
-        append_warning(report, "상대 경로 또는 로컬 file:// URL이 아닌 FILE 경로를 건너뛰었습니다.")
+        append_warning(
+            report, "상대 경로 또는 로컬 file:// URL이 아닌 FILE 경로를 건너뛰었습니다."
+        )
     return normalized_paths
 
 

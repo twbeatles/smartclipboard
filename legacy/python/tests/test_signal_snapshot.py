@@ -9,10 +9,11 @@ class SignalSnapshotTests(unittest.TestCase):
         baseline_path = pathlib.Path("tests/baseline/mainwindow_signal_connects.txt")
         baseline = baseline_path.read_text(encoding="utf-8").splitlines()
         helper_paths = discover_helper_paths()
-        current = build_snapshot("smartclipboard_app/legacy_main_src.py", helper_paths=[*helper_paths])
+        current = build_snapshot(
+            "smartclipboard_app/legacy_main_src.py", helper_paths=[*helper_paths]
+        )
         self.assertEqual(current, baseline)
 
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-

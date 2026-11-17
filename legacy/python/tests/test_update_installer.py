@@ -160,7 +160,9 @@ class UpdateInstallerTests(unittest.TestCase):
 
         real_replace = installer.os.replace
 
-        def fail_first_move(src: object, dst: object, *args: object, **kwargs: object) -> None:
+        def fail_first_move(
+            src: object, dst: object, *args: object, **kwargs: object
+        ) -> None:
             if Path(str(src)) == target.resolve():
                 raise PermissionError("[WinError 5] Access is denied")
             return real_replace(src, dst, *args, **kwargs)  # type: ignore[arg-type]
@@ -189,7 +191,9 @@ class UpdateInstallerTests(unittest.TestCase):
         real_replace = installer.os.replace
         calls = {"count": 0}
 
-        def fail_second_move(src: object, dst: object, *args: object, **kwargs: object) -> None:
+        def fail_second_move(
+            src: object, dst: object, *args: object, **kwargs: object
+        ) -> None:
             calls["count"] += 1
             if calls["count"] == 2:
                 raise PermissionError("[WinError 5] Access is denied")
@@ -253,9 +257,7 @@ class UpdateInstallerTests(unittest.TestCase):
             staged = self.tmp_path / "staged.exe"
             staged.write_bytes(b"x")
             with (
-                mock.patch.object(
-                    installer.shutil, "copy2", return_value=None
-                ),
+                mock.patch.object(installer.shutil, "copy2", return_value=None),
                 mock.patch.object(installer.subprocess, "Popen") as popen,
             ):
                 installer.launch_update_helper(
@@ -286,9 +288,7 @@ class UpdateInstallerTests(unittest.TestCase):
             staged2 = self.tmp_path / "staged2.exe"
             staged2.write_bytes(b"v")
             backup2 = self.tmp_path / "SmartClipboard.exe.bak"
-            with mock.patch.object(
-                installer.subprocess, "run"
-            ) as run_mock:
+            with mock.patch.object(installer.subprocess, "run") as run_mock:
                 run_mock.return_value.returncode = 0
                 installer.apply_staged_update(
                     target=target, staged=staged2, backup=backup2

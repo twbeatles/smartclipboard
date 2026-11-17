@@ -43,7 +43,9 @@ class ExportDialog(QDialog):
         format_layout.addWidget(self.format_json)
         format_layout.addWidget(self.format_csv)
         format_layout.addWidget(self.format_md)
-        self.json_migration_mode = QCheckBox("JSON migration 모드 (히스토리 메타데이터 + 컬렉션 포함)")
+        self.json_migration_mode = QCheckBox(
+            "JSON migration 모드 (히스토리 메타데이터 + 컬렉션 포함)"
+        )
         self.json_migration_mode.setToolTip(
             "태그, 메모, 북마크, 컬렉션 정보를 함께 내보냅니다. 보안 보관함과 앱 설정은 포함되지 않습니다."
         )
@@ -53,7 +55,9 @@ class ExportDialog(QDialog):
         filter_group = QGroupBox("필터")
         filter_layout = QFormLayout(filter_group)
         self.type_combo = QComboBox()
-        self.type_combo.addItems(["전체", "텍스트만", "링크만", "이미지만", "코드만", "색상만", "파일만"])
+        self.type_combo.addItems(
+            ["전체", "텍스트만", "링크만", "이미지만", "코드만", "색상만", "파일만"]
+        )
         filter_layout.addRow("유형:", self.type_combo)
         self.date_filter_enabled = QCheckBox("시작일 이후 항목만 내보내기")
         self.date_from_input = QDateEdit()
@@ -115,9 +119,19 @@ class ExportDialog(QDialog):
             "파일만": "FILE",
         }
         filter_type = type_map.get(self.type_combo.currentText(), "all")
-        date_from = self.date_from_input.date().toPyDate() if self.date_filter_enabled.isChecked() else None
+        date_from = (
+            self.date_from_input.date().toPyDate()
+            if self.date_filter_enabled.isChecked()
+            else None
+        )
 
-        if not any([self.format_json.isChecked(), self.format_csv.isChecked(), self.format_md.isChecked()]):
+        if not any(
+            [
+                self.format_json.isChecked(),
+                self.format_csv.isChecked(),
+                self.format_md.isChecked(),
+            ]
+        ):
             QMessageBox.warning(self, "경고", "하나 이상의 내보내기 형식을 선택하세요.")
             return
 
@@ -138,7 +152,9 @@ class ExportDialog(QDialog):
                     date_from=date_from,
                     include_metadata=self.json_migration_mode.isChecked(),
                 )
-                report = dict(getattr(self.export_manager, "last_export_report", {}) or {})
+                report = dict(
+                    getattr(self.export_manager, "last_export_report", {}) or {}
+                )
                 if count >= 0 and report.get("success"):
                     success_reports.append(report)
                 else:
@@ -152,8 +168,12 @@ class ExportDialog(QDialog):
                 "CSV Files (*.csv)",
             )
             if path:
-                count = self.export_manager.export_csv(path, filter_type, date_from=date_from)
-                report = dict(getattr(self.export_manager, "last_export_report", {}) or {})
+                count = self.export_manager.export_csv(
+                    path, filter_type, date_from=date_from
+                )
+                report = dict(
+                    getattr(self.export_manager, "last_export_report", {}) or {}
+                )
                 if count >= 0 and report.get("success"):
                     success_reports.append(report)
                 else:
@@ -167,8 +187,12 @@ class ExportDialog(QDialog):
                 "Markdown Files (*.md)",
             )
             if path:
-                count = self.export_manager.export_markdown(path, filter_type, date_from=date_from)
-                report = dict(getattr(self.export_manager, "last_export_report", {}) or {})
+                count = self.export_manager.export_markdown(
+                    path, filter_type, date_from=date_from
+                )
+                report = dict(
+                    getattr(self.export_manager, "last_export_report", {}) or {}
+                )
                 if count >= 0 and report.get("success"):
                     success_reports.append(report)
                 else:
@@ -184,12 +208,16 @@ class ExportDialog(QDialog):
             return
 
         if success_reports:
-            QMessageBox.information(self, "내보내기 완료", self._build_export_summary(success_reports))
+            QMessageBox.information(
+                self, "내보내기 완료", self._build_export_summary(success_reports)
+            )
             self.accept()
             return
 
         if failed_reports:
-            QMessageBox.critical(self, "오류", self._build_error_summary(failed_reports))
+            QMessageBox.critical(
+                self, "오류", self._build_error_summary(failed_reports)
+            )
             return
 
         QMessageBox.information(self, "안내", "내보낼 파일 경로를 선택하지 않았습니다.")

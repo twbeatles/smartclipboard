@@ -99,7 +99,9 @@ def derive_tokens(theme: dict[str, Any], glass: dict[str, Any]) -> dict[str, str
 
     return {
         # Elevated card / panel surface (one step above the base surface).
-        "surface_high": mix(surface, lift, 0.06 if dark else 0.0) if dark else "#ffffff",
+        "surface_high": mix(surface, lift, 0.06 if dark else 0.0)
+        if dark
+        else "#ffffff",
         # Subtle hairline divider, softer than the structural border.
         "divider": with_alpha(border, 0.55),
         # Hover/press overlays usable on top of any surface.
@@ -111,7 +113,9 @@ def derive_tokens(theme: dict[str, Any], glass: dict[str, Any]) -> dict[str, str
         "chip_bg": with_alpha(primary, 0.14),
         "chip_border": with_alpha(primary, 0.35),
         # Text on top of a solid primary fill.
-        "on_primary": str(theme.get("selected_text", "#ffffff")) if not dark else "#ffffff",
+        "on_primary": str(theme.get("selected_text", "#ffffff"))
+        if not dark
+        else "#ffffff",
         # Focus ring colour (slightly translucent brand).
         "focus_ring": with_alpha(primary, 0.45),
         "glass_bg": glass_bg,

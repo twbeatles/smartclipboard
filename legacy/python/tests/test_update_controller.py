@@ -64,14 +64,17 @@ class TestUpdaterController(unittest.TestCase):
         self.controller._on_check_failed("Network Error", interactive=True)
         mock_exec.assert_called_once()
 
-    @patch("smartclipboard_app.features.updater.controller.UpdaterController._start_download")
+    @patch(
+        "smartclipboard_app.features.updater.controller.UpdaterController._start_download"
+    )
     def test_on_manifest_ready_triggers_download_when_selected(self, mock_download):
         manifest = ReleaseManifest(
             version="10.7",
             artifact_url="https://github.com/twbeatles/smartclipboard/releases/download/v10.7/SmartClipboard.exe",
             artifact_sha256="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             artifact_size=1024,
-            expires_at=datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=30),
+            expires_at=datetime.datetime.now(datetime.timezone.utc)
+            + datetime.timedelta(days=30),
             signature="c2lnbmF0dXJl",
         )
 
@@ -83,7 +86,10 @@ class TestUpdaterController(unittest.TestCase):
             mock_dialog.addButton.side_effect = [btn_update, btn_release, btn_cancel]
             mock_dialog.clickedButton.return_value = btn_update
 
-            with patch("smartclipboard_app.features.updater.controller.QMessageBox", return_value=mock_dialog):
+            with patch(
+                "smartclipboard_app.features.updater.controller.QMessageBox",
+                return_value=mock_dialog,
+            ):
                 self.controller._on_manifest_ready(manifest, interactive=True)
                 mock_download.assert_called_once_with(manifest, True)
 

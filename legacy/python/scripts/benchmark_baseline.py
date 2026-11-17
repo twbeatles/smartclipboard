@@ -31,6 +31,7 @@ OUTPUT_JSON = REPO_ROOT / "docs" / "benchmarks_baseline_python.json"
 def get_current_rss_mb() -> float:
     try:
         import psutil
+
         process = psutil.Process(os.getpid())
         return process.memory_info().rss / (1024 * 1024)
     except ImportError:
@@ -70,7 +71,12 @@ def benchmark_db_operations() -> dict[str, float | list[float]]:
     return {
         "db_open_ms": round(db_open_sec * 1000.0, 3),
         "history_list_ms_median": round(statistics.median(list_times), 3),
-        "history_list_ms_p95": round(statistics.quantiles(list_times, n=20)[-1] if len(list_times) >= 20 else max(list_times), 3),
+        "history_list_ms_p95": round(
+            statistics.quantiles(list_times, n=20)[-1]
+            if len(list_times) >= 20
+            else max(list_times),
+            3,
+        ),
         "fts_en_ms_median": round(statistics.median(fts_en_times), 3),
         "fts_en_ms_p95": round(max(fts_en_times), 3),
         "fts_kr_ms_median": round(statistics.median(fts_kr_times), 3),

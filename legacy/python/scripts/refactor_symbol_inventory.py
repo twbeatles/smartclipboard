@@ -46,7 +46,9 @@ def build_inventory(path: str | Path) -> dict:
                     )
             classes.append({"name": node.name, "methods": methods})
         elif isinstance(node, ast.FunctionDef):
-            top_functions.append({"name": node.name, "signature": _args_from_signature(node)})
+            top_functions.append(
+                {"name": node.name, "signature": _args_from_signature(node)}
+            )
         elif isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id.isupper():
@@ -75,7 +77,9 @@ def main() -> int:
     inventory = build_inventory(args.target)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(inventory, ensure_ascii=False, indent=2), encoding="utf-8")
+    output.write_text(
+        json.dumps(inventory, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     return 0
 
 

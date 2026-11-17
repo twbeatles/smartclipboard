@@ -49,14 +49,18 @@ def update_status_bar_impl(self, selection_count, qt_module):
     if self.is_monitoring_paused:
         status_parts.append("⏸ [일시정지]")
 
-    current_filter = self.filter_combo.currentText() if hasattr(self, "filter_combo") else "전체"
+    current_filter = (
+        self.filter_combo.currentText() if hasattr(self, "filter_combo") else "전체"
+    )
     if current_filter != "전체":
         status_parts.append(f"🔇 {current_filter}")
 
     collection_filter = getattr(self, "current_collection_filter", "__all__")
     if collection_filter == "__uncategorized__":
         status_parts.append("🗂 미분류")
-    elif isinstance(collection_filter, int) and hasattr(self, "collection_filter_combo"):
+    elif isinstance(collection_filter, int) and hasattr(
+        self, "collection_filter_combo"
+    ):
         label = self.collection_filter_combo.currentText()
         if label:
             status_parts.append(f"🗂 {label}")
@@ -119,7 +123,9 @@ def quit_app_impl(self, logger, keyboard, qapplication_cls):
                         clipboard.setText("")
                         logger.debug("Cleared armed vault clipboard during shutdown")
                 except Exception as clipboard_exc:
-                    logger.debug(f"Vault clipboard cleanup skipped during shutdown: {clipboard_exc}")
+                    logger.debug(
+                        f"Vault clipboard cleanup skipped during shutdown: {clipboard_exc}"
+                    )
             self._vault_clipboard_expected_text = None
             self._vault_clipboard_expires_at = None
 
@@ -162,7 +168,9 @@ def quit_app_impl(self, logger, keyboard, qapplication_cls):
 
         if hasattr(self, "action_manager") and self.action_manager:
             try:
-                self.action_manager.action_completed.disconnect(self.on_action_completed)
+                self.action_manager.action_completed.disconnect(
+                    self.on_action_completed
+                )
             except Exception:
                 pass
             self.action_manager.shutdown()

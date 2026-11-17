@@ -58,7 +58,9 @@ def handle_drop_event_body(self, event, THEMES, logger) -> bool:
         if not (is_source_pinned and is_target_pinned):
             status_bar = self.statusBar()
             if status_bar is not None:
-                status_bar.showMessage("📌 고정 항목끼리만 순서를 변경할 수 있습니다.", 2000)
+                status_bar.showMessage(
+                    "📌 고정 항목끼리만 순서를 변경할 수 있습니다.", 2000
+                )
             event.ignore()
             return True
 

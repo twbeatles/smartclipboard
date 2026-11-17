@@ -90,7 +90,9 @@ class ClipboardActionEditDialog(QDialog):
         layout.addLayout(btn_layout)
 
         if self.action is not None:
-            _aid, name, pattern, action_type, params_json, _enabled, _priority = self.action
+            _aid, name, pattern, action_type, params_json, _enabled, _priority = (
+                self.action
+            )
             self.name_input.setText(name)
             self.pattern_input.setText(pattern)
             idx = self.action_combo.findData(action_type)
@@ -118,9 +120,13 @@ class ClipboardActionEditDialog(QDialog):
 
     def _build_params_json(self, action_type):
         if action_type == "notify":
-            return json.dumps({"message": self.message_input.text().strip()}, ensure_ascii=False)
+            return json.dumps(
+                {"message": self.message_input.text().strip()}, ensure_ascii=False
+            )
         if action_type == "transform":
-            return json.dumps({"mode": self.transform_combo.currentData()}, ensure_ascii=False)
+            return json.dumps(
+                {"mode": self.transform_combo.currentData()}, ensure_ascii=False
+            )
         return "{}"
 
     def save_action(self):
@@ -144,20 +150,26 @@ class ClipboardActionEditDialog(QDialog):
             return
 
         exclude_id = self.action[0] if self.action is not None else None
-        if hasattr(self.db, "is_duplicate_clipboard_action") and self.db.is_duplicate_clipboard_action(
+        if hasattr(
+            self.db, "is_duplicate_clipboard_action"
+        ) and self.db.is_duplicate_clipboard_action(
             pattern,
             action_type,
             action_params,
             exclude_id=exclude_id,
         ):
-            QMessageBox.information(self, "중복 액션", "동일한 패턴/유형의 액션이 이미 존재합니다.")
+            QMessageBox.information(
+                self, "중복 액션", "동일한 패턴/유형의 액션이 이미 존재합니다."
+            )
             return
 
         ok = False
         if self.action is None:
             ok = self.db.add_clipboard_action(name, pattern, action_type, action_params)
         else:
-            ok = self.db.update_clipboard_action(self.action[0], name, pattern, action_type, action_params)
+            ok = self.db.update_clipboard_action(
+                self.action[0], name, pattern, action_type, action_params
+            )
 
         if not ok:
             QMessageBox.critical(self, "오류", "액션 저장에 실패했습니다.")
@@ -199,7 +211,9 @@ class ClipboardActionsDialog(QDialog):
 
         self.table = QTableWidget()
         self.table.setColumnCount(7)
-        self.table.setHorizontalHeaderLabels(["활성", "이름", "패턴", "액션", "파라미터", "순서", "삭제"])
+        self.table.setHorizontalHeaderLabels(
+            ["활성", "이름", "패턴", "액션", "파라미터", "순서", "삭제"]
+        )
         header = _ensure(self.table.horizontalHeader())
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
@@ -267,7 +281,15 @@ class ClipboardActionsDialog(QDialog):
         self._action_rows = list(self.db.get_clipboard_actions())
         self.table.setRowCount(0)
 
-        for row_idx, (aid, name, pattern, action_type, params_json, enabled, _priority) in enumerate(self._action_rows):
+        for row_idx, (
+            aid,
+            name,
+            pattern,
+            action_type,
+            params_json,
+            enabled,
+            _priority,
+        ) in enumerate(self._action_rows):
             self.table.insertRow(row_idx)
 
             cb = QCheckBox()
@@ -284,8 +306,16 @@ class ClipboardActionsDialog(QDialog):
             name_item.setData(Qt.ItemDataRole.UserRole, aid)
             self.table.setItem(row_idx, 1, name_item)
             self.table.setItem(row_idx, 2, QTableWidgetItem(pattern))
-            self.table.setItem(row_idx, 3, QTableWidgetItem(ACTION_TYPE_NAMES.get(action_type, action_type)))
-            self.table.setItem(row_idx, 4, QTableWidgetItem(self._param_summary(action_type, params_json)))
+            self.table.setItem(
+                row_idx,
+                3,
+                QTableWidgetItem(ACTION_TYPE_NAMES.get(action_type, action_type)),
+            )
+            self.table.setItem(
+                row_idx,
+                4,
+                QTableWidgetItem(self._param_summary(action_type, params_json)),
+            )
             order_item = QTableWidgetItem(str(row_idx + 1))
             order_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(row_idx, 5, order_item)
@@ -317,9 +347,14 @@ class ClipboardActionsDialog(QDialog):
         target = row + direction
         if target < 0 or target >= len(self._action_rows):
             return
-        self._action_rows[row], self._action_rows[target] = self._action_rows[target], self._action_rows[row]
+        self._action_rows[row], self._action_rows[target] = (
+            self._action_rows[target],
+            self._action_rows[row],
+        )
         ordered_ids = [action[0] for action in self._action_rows]
-        if hasattr(self.db, "update_clipboard_action_priorities") and self.db.update_clipboard_action_priorities(ordered_ids):
+        if hasattr(
+            self.db, "update_clipboard_action_priorities"
+        ) and self.db.update_clipboard_action_priorities(ordered_ids):
             self._reload_manager()
             self.load_actions()
             self.table.selectRow(target)
@@ -336,13 +371,20 @@ class ClipboardActionsDialog(QDialog):
     def add_default_actions(self):
         defaults = [
             ("URL 제목 가져오기", r"https?://", "fetch_title", "{}"),
-            ("전화번호 자동 포맷", r"^(?:02\d{7,8}|0\d{9,10}|1[568]\d{6})$", "format_phone", "{}"),
+            (
+                "전화번호 자동 포맷",
+                r"^(?:02\d{7,8}|0\d{9,10}|1[568]\d{6})$",
+                "format_phone",
+                "{}",
+            ),
         ]
         added = 0
         skipped = 0
         failed = 0
         for name, pattern, action_type, action_params in defaults:
-            if hasattr(self.db, "is_duplicate_clipboard_action") and self.db.is_duplicate_clipboard_action(
+            if hasattr(
+                self.db, "is_duplicate_clipboard_action"
+            ) and self.db.is_duplicate_clipboard_action(
                 pattern, action_type, action_params
             ):
                 skipped += 1

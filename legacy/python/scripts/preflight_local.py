@@ -101,7 +101,9 @@ def check_optional_dependencies(strict: bool) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run SmartClipboard local preflight checks")
+    parser = argparse.ArgumentParser(
+        description="Run SmartClipboard local preflight checks"
+    )
     parser.add_argument(
         "--skip-payload-build",
         action="store_true",
@@ -160,7 +162,9 @@ def main(argv: list[str] | None = None) -> int:
         )
     )
     steps.append(("py_compile", [python, "-m", "py_compile", *compile_targets()]))
-    steps.append(("unittest", [python, "-m", "unittest", "discover", "-s", "tests", "-v"]))
+    steps.append(
+        ("unittest", [python, "-m", "unittest", "discover", "-s", "tests", "-v"])
+    )
     if args.with_pyright:
         steps.append(("pyright", ["pyright"]))
 

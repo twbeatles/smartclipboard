@@ -24,7 +24,9 @@ class HistoryWriteMixin(DBRuntimeMixin):
         timestamp: str | None = None,
     ) -> tuple[int | bool, bool]:
         """Insert/update a history item without committing the transaction."""
-        item_timestamp = timestamp or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        item_timestamp = timestamp or datetime.datetime.now().strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
         updated_existing = False
 
         if type_tag == "FILE":
@@ -46,14 +48,28 @@ class HistoryWriteMixin(DBRuntimeMixin):
                 cursor.execute(
                     "UPDATE history SET content = ?, image_data = NULL, type = ?, timestamp = ?, "
                     "file_path = ?, file_signature = ? WHERE id = ?",
-                    (normalized_content, type_tag, item_timestamp, file_path, file_signature, item_id),
+                    (
+                        normalized_content,
+                        type_tag,
+                        item_timestamp,
+                        file_path,
+                        file_signature,
+                        item_id,
+                    ),
                 )
                 updated_existing = True
             else:
                 cursor.execute(
                     "INSERT INTO history (content, image_data, type, timestamp, file_path, file_signature) "
                     "VALUES (?, ?, ?, ?, ?, ?)",
-                    (normalized_content, None, type_tag, item_timestamp, file_path, file_signature),
+                    (
+                        normalized_content,
+                        None,
+                        type_tag,
+                        item_timestamp,
+                        file_path,
+                        file_signature,
+                    ),
                 )
                 item_id = cursor.lastrowid
                 if item_id is None:
@@ -96,12 +112,16 @@ class HistoryWriteMixin(DBRuntimeMixin):
             raise sqlite3.Error("Inserted history row has no id")
         return item_id, False
 
-    def add_item(self, content: str, image_data: bytes | None, type_tag: str) -> int | bool:
+    def add_item(
+        self, content: str, image_data: bytes | None, type_tag: str
+    ) -> int | bool:
         """항목 추가. 동일 텍스트는 기존 항목을 최신 상태로 갱신."""
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                item_id, updated_existing = self._add_item_locked(cursor, content, image_data, type_tag)
+                item_id, updated_existing = self._add_item_locked(
+                    cursor, content, image_data, type_tag
+                )
                 if not item_id:
                     return False
 
@@ -122,7 +142,9 @@ class HistoryWriteMixin(DBRuntimeMixin):
                 self.conn.rollback()
                 return False
 
-    def replace_text_item_or_merge(self, item_id: int, content: str, type_tag: str) -> int | bool:
+    def replace_text_item_or_merge(
+        self, item_id: int, content: str, type_tag: str
+    ) -> int | bool:
         """Replace a text history row, merging into an existing duplicate when needed."""
         if not content:
             return False

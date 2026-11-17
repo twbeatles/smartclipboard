@@ -15,7 +15,15 @@ from .services import (
 
 
 class TrayHotkeyController(FeatureController):
-    def register_hotkeys(self, logger, keyboard, json, default_hotkeys, hotkeys_override=None, persist=False):
+    def register_hotkeys(
+        self,
+        logger,
+        keyboard,
+        json,
+        default_hotkeys,
+        hotkeys_override=None,
+        persist=False,
+    ):
         self.sync()
         return register_hotkeys_impl(
             self.window,
@@ -33,11 +41,15 @@ class TrayHotkeyController(FeatureController):
 
     def paste_last_item_slot(self, logger, qpixmap_cls, qtimer_cls, keyboard):
         self.sync()
-        return paste_last_item_slot_impl(self.window, logger, qpixmap_cls, qtimer_cls, keyboard)
+        return paste_last_item_slot_impl(
+            self.window, logger, qpixmap_cls, qtimer_cls, keyboard
+        )
 
     def init_tray(self, version, qaction_cls, qmenu_cls, qsystem_tray_icon_cls):
         self.sync()
-        result = init_tray_impl(self.window, version, qaction_cls, qmenu_cls, qsystem_tray_icon_cls)
+        result = init_tray_impl(
+            self.window, version, qaction_cls, qmenu_cls, qsystem_tray_icon_cls
+        )
         self.sync()
         return result
 

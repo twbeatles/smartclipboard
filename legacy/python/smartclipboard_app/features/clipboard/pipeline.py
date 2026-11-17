@@ -48,7 +48,9 @@ def process_clipboard_impl(self, logger):
         logger.exception("Clipboard access error")
 
 
-def process_image_clipboard_impl(self, mime_data, logger, qbytearray_cls, qbuffer_cls, hashlib_mod, toast_cls):
+def process_image_clipboard_impl(
+    self, mime_data, logger, qbytearray_cls, qbuffer_cls, hashlib_mod, toast_cls
+):
     try:
         image = self.clipboard.image()
         if image.isNull():
@@ -60,10 +62,17 @@ def process_image_clipboard_impl(self, mime_data, logger, qbytearray_cls, qbuffe
         image.save(buffer, "PNG")
         blob_data = ba.data()
 
-        max_image_size = int(getattr(self, "max_image_clipboard_bytes", IMAGE_CLIPBOARD_MAX_BYTES))
+        max_image_size = int(
+            getattr(self, "max_image_clipboard_bytes", IMAGE_CLIPBOARD_MAX_BYTES)
+        )
         if len(blob_data) > max_image_size:
             logger.warning(f"Image too large ({len(blob_data)} bytes), skipping")
-            toast_cls.show_toast(self, "이미지가 너무 큽니다(최대 5MB)", duration=2500, toast_type="warning")
+            toast_cls.show_toast(
+                self,
+                "이미지가 너무 큽니다(최대 5MB)",
+                duration=2500,
+                toast_type="warning",
+            )
             return
 
         img_hash = hashlib_mod.md5(blob_data).hexdigest()
@@ -88,7 +97,9 @@ def process_text_clipboard_impl(self, mime_data, logger):
         if not raw_text:
             return
 
-        max_text_size = int(getattr(self, "max_text_clipboard_bytes", TEXT_CLIPBOARD_MAX_BYTES))
+        max_text_size = int(
+            getattr(self, "max_text_clipboard_bytes", TEXT_CLIPBOARD_MAX_BYTES)
+        )
         raw_size = len(raw_text.encode("utf-8", errors="surrogatepass"))
         if raw_size > max_text_size:
             logger.warning("Text clipboard too large (%s bytes), skipping", raw_size)
@@ -98,7 +109,9 @@ def process_text_clipboard_impl(self, mime_data, logger):
             except Exception:
                 pass
             try:
-                ToastNotification.show_toast(self, message, duration=2500, toast_type="warning")
+                ToastNotification.show_toast(
+                    self, message, duration=2500, toast_type="warning"
+                )
             except Exception:
                 pass
             return
@@ -152,7 +165,11 @@ def _update_text_item_after_actions(self, item_id, new_text, logger):
     if not normalized_text:
         return False
 
-    item_type = self.analyze_text(normalized_text.strip()) if normalized_text.strip() else "TEXT"
+    item_type = (
+        self.analyze_text(normalized_text.strip())
+        if normalized_text.strip()
+        else "TEXT"
+    )
     with self.db.lock:
         try:
             cursor = self.db.conn.cursor()
@@ -160,7 +177,11 @@ def _update_text_item_after_actions(self, item_id, new_text, logger):
             if cursor.fetchone() is None:
                 return False
             if hasattr(self.db, "replace_text_item_or_merge"):
-                return bool(self.db.replace_text_item_or_merge(item_id, normalized_text, item_type))
+                return bool(
+                    self.db.replace_text_item_or_merge(
+                        item_id, normalized_text, item_type
+                    )
+                )
             cursor.execute(
                 "UPDATE history SET content = ?, image_data = NULL, type = ?, file_path = '', file_signature = '', url_title = '' "
                 "WHERE id = ?",
@@ -193,7 +214,9 @@ def process_actions_impl(self, text, item_id, logger, toast_cls):
             elif result_type == "title":
                 title = result.get("title")
                 if title:
-                    toast_cls.show_toast(self, f"🔗 {title[:50]}...", duration=2500, toast_type="info")
+                    toast_cls.show_toast(
+                        self, f"🔗 {title[:50]}...", duration=2500, toast_type="info"
+                    )
             elif result_type == "replace_text":
                 replacement_text = replacement_text_from_result(result)
                 if replacement_text is None or replacement_text == updated_text:
@@ -205,9 +228,15 @@ def process_actions_impl(self, text, item_id, logger, toast_cls):
             if _update_text_item_after_actions(self, item_id, updated_text, logger):
                 mark_internal_copy(self)
                 self.clipboard.setText(updated_text)
-                logger.info("Applied clipboard action text replacement: %s", ", ".join(updated_by_actions))
+                logger.info(
+                    "Applied clipboard action text replacement: %s",
+                    ", ".join(updated_by_actions),
+                )
             else:
-                logger.warning("Clipboard action text replacement skipped; item %s is unavailable", item_id)
+                logger.warning(
+                    "Clipboard action text replacement skipped; item %s is unavailable",
+                    item_id,
+                )
     except Exception as action_err:
         logger.debug(f"Action processing error: {action_err}")
 
@@ -243,7 +272,9 @@ def apply_copy_rules_impl(self, text, logger, re_module):
     return text
 
 
-def analyze_text_impl(text, re_url, re_hex_color, re_rgb_color, re_hsl_color, code_indicators):
+def analyze_text_impl(
+    text, re_url, re_hex_color, re_rgb_color, re_hsl_color, code_indicators
+):
     if re_url.match(text):
         return "LINK"
     if re_hex_color.match(text):

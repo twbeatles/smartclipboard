@@ -37,7 +37,13 @@ class CopyRulesMixin(DBRuntimeMixin):
                 self.conn.rollback()
                 return False
 
-    def is_duplicate_copy_rule(self, pattern: str, action: str, replacement: str = "", exclude_id: int | None = None) -> bool:
+    def is_duplicate_copy_rule(
+        self,
+        pattern: str,
+        action: str,
+        replacement: str = "",
+        exclude_id: int | None = None,
+    ) -> bool:
         with self.lock:
             try:
                 cursor = self.conn.cursor()
@@ -102,7 +108,9 @@ class CopyRulesMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("UPDATE copy_rules SET enabled = ? WHERE id = ?", (enabled, rule_id))
+                cursor.execute(
+                    "UPDATE copy_rules SET enabled = ? WHERE id = ?", (enabled, rule_id)
+                )
                 self.conn.commit()
                 return cursor.rowcount == 1
             except sqlite3.Error as e:

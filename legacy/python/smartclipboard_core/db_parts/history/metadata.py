@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import sqlite3
 
@@ -12,7 +12,9 @@ class HistoryMetadataMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("UPDATE history SET pin_order = ? WHERE id = ?", (order, item_id))
+                cursor.execute(
+                    "UPDATE history SET pin_order = ? WHERE id = ?", (order, item_id)
+                )
                 self.conn.commit()
                 return cursor.rowcount == 1
             except sqlite3.Error as e:
@@ -56,14 +58,20 @@ class HistoryMetadataMixin(DBRuntimeMixin):
                     new_status = 0 if current[0] else 1
                     if new_status == 1:
                         # 새 고정 항목은 맨 아래에 추가 (최대 pin_order + 1)
-                        cursor.execute("SELECT COALESCE(MAX(pin_order), -1) + 1 FROM history WHERE pinned = 1")
+                        cursor.execute(
+                            "SELECT COALESCE(MAX(pin_order), -1) + 1 FROM history WHERE pinned = 1"
+                        )
                         new_order = cursor.fetchone()[0]
-                        cursor.execute("UPDATE history SET pinned = ?, pin_order = ? WHERE id = ?",
-                                       (new_status, new_order, item_id))
+                        cursor.execute(
+                            "UPDATE history SET pinned = ?, pin_order = ? WHERE id = ?",
+                            (new_status, new_order, item_id),
+                        )
                     else:
                         # 고정 해제 시 pin_order 초기화
-                        cursor.execute("UPDATE history SET pinned = ?, pin_order = 0 WHERE id = ?",
-                                       (new_status, item_id))
+                        cursor.execute(
+                            "UPDATE history SET pinned = ?, pin_order = 0 WHERE id = ?",
+                            (new_status, item_id),
+                        )
                     self.conn.commit()
                     return new_status
             except sqlite3.Error as e:
@@ -75,7 +83,10 @@ class HistoryMetadataMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("UPDATE history SET use_count = use_count + 1 WHERE id = ?", (item_id,))
+                cursor.execute(
+                    "UPDATE history SET use_count = use_count + 1 WHERE id = ?",
+                    (item_id,),
+                )
                 self.conn.commit()
             except sqlite3.Error as e:
                 logger.error(f"DB Use Count Error: {e}")
@@ -89,7 +100,10 @@ class HistoryMetadataMixin(DBRuntimeMixin):
                 current = cursor.fetchone()
                 if current:
                     new_status = 0 if current[0] else 1
-                    cursor.execute("UPDATE history SET bookmark = ? WHERE id = ?", (new_status, item_id))
+                    cursor.execute(
+                        "UPDATE history SET bookmark = ? WHERE id = ?",
+                        (new_status, item_id),
+                    )
                     self.conn.commit()
                     return new_status
             except sqlite3.Error as e:
@@ -101,7 +115,9 @@ class HistoryMetadataMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("UPDATE history SET note = ? WHERE id = ?", (note, item_id))
+                cursor.execute(
+                    "UPDATE history SET note = ? WHERE id = ?", (note, item_id)
+                )
                 self.conn.commit()
             except sqlite3.Error as e:
                 logger.error(f"Set Note Error: {e}")

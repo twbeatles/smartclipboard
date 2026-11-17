@@ -56,7 +56,9 @@ class ExportImportManager:
         return services.matches_date_filter(timestamp, date_from)
 
     @staticmethod
-    def _resolve_file_paths(payload: dict, report: dict[str, Any] | None = None) -> list[str]:
+    def _resolve_file_paths(
+        payload: dict, report: dict[str, Any] | None = None
+    ) -> list[str]:
         return services.resolve_file_paths(payload, report=report)
 
     def _get_filtered_items(self, filter_type="all", date_from=None):
@@ -68,7 +70,9 @@ class ExportImportManager:
     def _get_item_metadata(self, item_id: int):
         return services.get_item_metadata(self.db, item_id)
 
-    def export_json(self, path, filter_type="all", date_from=None, include_metadata=False):
+    def export_json(
+        self, path, filter_type="all", date_from=None, include_metadata=False
+    ):
         report = new_export_report("json", path)
         report["filter_type"] = filter_type
         report["date_from"] = str(date_from) if date_from else None
@@ -151,11 +155,16 @@ class ExportImportManager:
                 cursor = self.db.conn.cursor()
                 cursor.execute("BEGIN")
                 try:
-                    collection_id_map = import_collections_locked(self.db, cursor, collections_payload, report)
+                    collection_id_map = import_collections_locked(
+                        self.db, cursor, collections_payload, report
+                    )
                     for item in items_payload:
                         if not isinstance(item, dict):
                             report["skipped"] += 1
-                            append_warning(report, "일부 item payload가 잘못된 형식이라 건너뛰었습니다.")
+                            append_warning(
+                                report,
+                                "일부 item payload가 잘못된 형식이라 건너뛰었습니다.",
+                            )
                             continue
                         import_json_item_locked(
                             self.db,

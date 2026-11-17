@@ -24,7 +24,9 @@ def _is_phone_like(context: ActionContext) -> bool:
 def _format_kr(context: ActionContext) -> ActionResult:
     payload = format_phone(context.raw_text)
     formatted = replacement_text_from_result(payload) or context.raw_text
-    return ActionResult(kind="text", value=formatted, copy_to_clipboard=True, preview=False)
+    return ActionResult(
+        kind="text", value=formatted, copy_to_clipboard=True, preview=False
+    )
 
 
 def _digits_only(context: ActionContext) -> ActionResult:
@@ -57,7 +59,9 @@ def register_phone_actions(registry) -> None:
             description="전화번호에서 숫자만 남깁니다.",
             priority=90,
             network_required=False,
-            applicable=lambda context: _is_phone_like(context) and bool(_DIGITS.search(context.raw_text)),
+            applicable=lambda context: (
+                _is_phone_like(context) and bool(_DIGITS.search(context.raw_text))
+            ),
             execute=_digits_only,
         )
     )

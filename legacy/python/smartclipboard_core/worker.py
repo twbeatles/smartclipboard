@@ -1,4 +1,4 @@
-﻿"""Core worker utilities for SmartClipboard."""
+"""Core worker utilities for SmartClipboard."""
 
 from __future__ import annotations
 

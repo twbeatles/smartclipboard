@@ -1,4 +1,4 @@
-﻿"""MainWindow history interaction operations."""
+"""MainWindow history interaction operations."""
 
 from __future__ import annotations
 
@@ -28,12 +28,16 @@ def merge_selected_impl(self, namespace):
     """선택된 여러 항목 병합"""
     rows = self.table.selectionModel().selectedRows()
     if len(rows) < 2:
-        QMessageBox.information(self, "알림", "병합하려면 2개 이상의 항목을 선택하세요.")
+        QMessageBox.information(
+            self, "알림", "병합하려면 2개 이상의 항목을 선택하세요."
+        )
         return
 
     # 구분자 선택
     separators = {"줄바꿈": "\n", "콤마": ", ", "공백": " ", "탭": "\t"}
-    sep_name, ok = QInputDialog.getItem(self, "병합", "구분자 선택:", list(separators.keys()), 0, False)
+    sep_name, ok = QInputDialog.getItem(
+        self, "병합", "구분자 선택:", list(separators.keys()), 0, False
+    )
     if not ok:
         return
 
@@ -53,7 +57,6 @@ def merge_selected_impl(self, namespace):
 
 
 def filter_by_tag_impl(self, namespace, tag):
-
     """태그로 필터링"""
     self.current_tag_filter = tag
     if tag:
@@ -62,7 +65,6 @@ def filter_by_tag_impl(self, namespace, tag):
 
 
 def refresh_collection_filter_options_impl(self, namespace):
-
     """컬렉션 필터 콤보 항목 갱신."""
     if not hasattr(self, "collection_filter_combo"):
         return

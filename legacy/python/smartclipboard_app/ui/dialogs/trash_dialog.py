@@ -46,7 +46,11 @@ def _ensure(value: T | None) -> T:
 
 
 def _trash_parent(value: object | None) -> _TrashParent | None:
-    if value is not None and hasattr(value, "load_data") and hasattr(value, "statusBar"):
+    if (
+        value is not None
+        and hasattr(value, "load_data")
+        and hasattr(value, "statusBar")
+    ):
         return cast(_TrashParent, value)
     return None
 
@@ -59,7 +63,9 @@ class TrashDialog(QDialog):
         self.db = db
         self.parent_window = parent
         self.themes = themes or FALLBACK_THEMES
-        self.current_theme = parent.current_theme if hasattr(parent, "current_theme") else "dark"
+        self.current_theme = (
+            parent.current_theme if hasattr(parent, "current_theme") else "dark"
+        )
         self.setWindowTitle("🗑️ 휴지통")
         self.setMinimumSize(550, 400)
         self.apply_dialog_theme()
@@ -153,12 +159,23 @@ class TrashDialog(QDialog):
     def load_items(self):
         items = self.db.get_deleted_items()
         self.table.setRowCount(len(items))
-        type_icons = {"TEXT": "📝", "LINK": "🔗", "IMAGE": "🖼️", "CODE": "💻", "COLOR": "🎨", "FILE": "📎"}
+        type_icons = {
+            "TEXT": "📝",
+            "LINK": "🔗",
+            "IMAGE": "🖼️",
+            "CODE": "💻",
+            "COLOR": "🎨",
+            "FILE": "📎",
+        }
 
         for row, (did, content, dtype, deleted_at, expires_at) in enumerate(items):
             if dtype == "FILE":
                 display = describe_file_paths(file_paths_from_content(content))
-                tooltip = "\n".join(file_paths_from_content(content)[:20]) if content else "[파일 항목]"
+                tooltip = (
+                    "\n".join(file_paths_from_content(content)[:20])
+                    if content
+                    else "[파일 항목]"
+                )
             else:
                 display = (content or "[이미지]")[:50].replace("\n", " ")
                 tooltip = content[:200] if content else "이미지 항목"
@@ -172,8 +189,12 @@ class TrashDialog(QDialog):
             type_item = QTableWidgetItem(type_icons.get(dtype, "📝"))
             type_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(row, 1, type_item)
-            self.table.setItem(row, 2, QTableWidgetItem(deleted_at[:10] if deleted_at else ""))
-            self.table.setItem(row, 3, QTableWidgetItem(expires_at[:10] if expires_at else ""))
+            self.table.setItem(
+                row, 2, QTableWidgetItem(deleted_at[:10] if deleted_at else "")
+            )
+            self.table.setItem(
+                row, 3, QTableWidgetItem(expires_at[:10] if expires_at else "")
+            )
 
         if not items:
             self.table.setRowCount(1)
@@ -208,7 +229,9 @@ class TrashDialog(QDialog):
                 parent.load_data()
                 status_bar = parent.statusBar()
                 if status_bar is not None:
-                    status_bar.showMessage(f"♻️ {restored_count}개 항목이 복원되었습니다.", 2000)
+                    status_bar.showMessage(
+                        f"♻️ {restored_count}개 항목이 복원되었습니다.", 2000
+                    )
 
     def empty_trash(self):
         reply = QMessageBox.question(

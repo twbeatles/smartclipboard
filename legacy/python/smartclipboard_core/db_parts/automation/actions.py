@@ -24,7 +24,9 @@ class ClipboardActionsMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("SELECT COALESCE(MAX(priority), 0) + 1 FROM clipboard_actions")
+                cursor.execute(
+                    "SELECT COALESCE(MAX(priority), 0) + 1 FROM clipboard_actions"
+                )
                 priority = cursor.fetchone()[0]
                 cursor.execute(
                     "INSERT INTO clipboard_actions (name, pattern, action_type, action_params, priority) VALUES (?, ?, ?, ?, ?)",
@@ -63,7 +65,9 @@ class ClipboardActionsMixin(DBRuntimeMixin):
                 logger.debug(f"Duplicate clipboard action check error: {e}")
                 return False
 
-    def update_clipboard_action(self, action_id, name, pattern, action_type, action_params="{}"):
+    def update_clipboard_action(
+        self, action_id, name, pattern, action_type, action_params="{}"
+    ):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
@@ -113,7 +117,10 @@ class ClipboardActionsMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("UPDATE clipboard_actions SET enabled = ? WHERE id = ?", (enabled, action_id))
+                cursor.execute(
+                    "UPDATE clipboard_actions SET enabled = ? WHERE id = ?",
+                    (enabled, action_id),
+                )
                 self.conn.commit()
                 return cursor.rowcount == 1
             except sqlite3.Error as e:
@@ -125,7 +132,9 @@ class ClipboardActionsMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("DELETE FROM clipboard_actions WHERE id = ?", (action_id,))
+                cursor.execute(
+                    "DELETE FROM clipboard_actions WHERE id = ?", (action_id,)
+                )
                 self.conn.commit()
                 return cursor.rowcount == 1
             except sqlite3.Error as e:

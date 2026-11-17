@@ -39,9 +39,7 @@ CARGO_FILE = REPO_ROOT / "src-tauri" / "Cargo.toml"
 PACKAGE_JSON = REPO_ROOT / "package.json"
 TAURI_CONF = REPO_ROOT / "src-tauri" / "tauri.conf.json"
 RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
-PACKAGE_SMOKE_WORKFLOW = (
-    REPO_ROOT / ".github" / "workflows" / "package-smoke.yml"
-)
+PACKAGE_SMOKE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "package-smoke.yml"
 
 
 def short_version(version: str) -> str:
@@ -134,12 +132,8 @@ def check_versions_from_tree() -> Optional[str]:
     try:
         config_version = read_config_version()
         cargo_version = read_cargo_version()
-        npm_version = json.loads(PACKAGE_JSON.read_text(encoding="utf-8"))[
-            "version"
-        ]
-        tauri_version = json.loads(TAURI_CONF.read_text(encoding="utf-8"))[
-            "version"
-        ]
+        npm_version = json.loads(PACKAGE_JSON.read_text(encoding="utf-8"))["version"]
+        tauri_version = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["version"]
     except (OSError, ValueError, KeyError) as exc:
         return f"cannot read version sources: {exc}"
     return check_versions(config_version, cargo_version, npm_version, tauri_version)
@@ -168,9 +162,7 @@ def check_release_workflow_smoke(
             )
     text = workflow_file.read_text(encoding="utf-8")
     if "Start-Process" not in text:
-        problems.append(
-            f"{workflow_file.name}: no Start-Process smoke check found"
-        )
+        problems.append(f"{workflow_file.name}: no Start-Process smoke check found")
     if problems:
         return "; ".join(problems)
     return None

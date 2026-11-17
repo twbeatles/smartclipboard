@@ -26,12 +26,19 @@ def open_palette_impl(window) -> None:
     if callable(getter):
         item_id = getter()
     if not item_id:
-        ToastNotification.show_toast(window, "항목을 먼저 선택하세요.", duration=2000, toast_type="warning")
+        ToastNotification.show_toast(
+            window, "항목을 먼저 선택하세요.", duration=2000, toast_type="warning"
+        )
         return
 
     context = context_from_item(window.db, item_id)
     if context is None:
-        ToastNotification.show_toast(window, "선택한 항목을 찾을 수 없습니다.", duration=2000, toast_type="warning")
+        ToastNotification.show_toast(
+            window,
+            "선택한 항목을 찾을 수 없습니다.",
+            duration=2000,
+            toast_type="warning",
+        )
         return
 
     themes = _themes_from(window)

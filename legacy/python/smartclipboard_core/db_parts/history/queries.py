@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import datetime
 import sqlite3
@@ -28,7 +28,14 @@ class HistoryQueryMixin(DBRuntimeMixin):
                     params.append(FILTER_TAG_MAP[type_filter])
                 elif type_filter != "전체":
                     # 레거시 필터 호환성
-                    legacy_map = {"텍스트": "TEXT", "이미지": "IMAGE", "링크": "LINK", "코드": "CODE", "색상": "COLOR", "파일": "FILE"}
+                    legacy_map = {
+                        "텍스트": "TEXT",
+                        "이미지": "IMAGE",
+                        "링크": "LINK",
+                        "코드": "CODE",
+                        "색상": "COLOR",
+                        "파일": "FILE",
+                    }
                     if type_filter in legacy_map:
                         sql += " AND type = ?"
                         params.append(legacy_map[type_filter])
@@ -44,7 +51,10 @@ class HistoryQueryMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("SELECT content, image_data, type FROM history WHERE id=?", (item_id,))
+                cursor.execute(
+                    "SELECT content, image_data, type FROM history WHERE id=?",
+                    (item_id,),
+                )
                 return cursor.fetchone()
             except sqlite3.Error as e:
                 logger.error(f"DB Get Content Error: {e}")
@@ -81,7 +91,10 @@ class HistoryQueryMixin(DBRuntimeMixin):
             try:
                 cursor = self.conn.cursor()
                 today = datetime.date.today().strftime("%Y-%m-%d")
-                cursor.execute("SELECT COUNT(*) FROM history WHERE timestamp LIKE ?", (f"{today}%",))
+                cursor.execute(
+                    "SELECT COUNT(*) FROM history WHERE timestamp LIKE ?",
+                    (f"{today}%",),
+                )
                 result = cursor.fetchone()
                 return result[0] if result else 0
             except sqlite3.Error as e:
@@ -92,7 +105,10 @@ class HistoryQueryMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("SELECT content, use_count FROM history WHERE type != 'IMAGE' AND use_count > 0 ORDER BY use_count DESC LIMIT ?", (limit,))
+                cursor.execute(
+                    "SELECT content, use_count FROM history WHERE type != 'IMAGE' AND use_count > 0 ORDER BY use_count DESC LIMIT ?",
+                    (limit,),
+                )
                 return cursor.fetchall()
             except sqlite3.Error as e:
                 logger.debug(f"Get top items error: {e}")

@@ -37,7 +37,11 @@ def _ensure(value: T | None) -> T:
 
 
 def _collection_parent(value: object | None) -> _CollectionParent | None:
-    if value is not None and hasattr(value, "refresh_collection_filter_options") and hasattr(value, "load_data"):
+    if (
+        value is not None
+        and hasattr(value, "refresh_collection_filter_options")
+        and hasattr(value, "load_data")
+    ):
         return cast(_CollectionParent, value)
     return None
 
@@ -95,11 +99,15 @@ class CollectionEditDialog(QDialog):
         if not name:
             QMessageBox.warning(self, "경고", "컬렉션 이름을 입력하세요.")
             return
-        if hasattr(self.db, "is_duplicate_collection_name") and self.db.is_duplicate_collection_name(
+        if hasattr(
+            self.db, "is_duplicate_collection_name"
+        ) and self.db.is_duplicate_collection_name(
             name,
             exclude_id=self.collection[0] if self.collection is not None else None,
         ):
-            QMessageBox.warning(self, "중복 이름", "같은 이름의 컬렉션이 이미 존재합니다.")
+            QMessageBox.warning(
+                self, "중복 이름", "같은 이름의 컬렉션이 이미 존재합니다."
+            )
             return
 
         ok = False

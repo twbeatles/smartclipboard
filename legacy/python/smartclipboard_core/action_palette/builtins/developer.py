@@ -11,7 +11,11 @@ from ..registry import FunctionAction
 
 
 def _has_text(context: ActionContext) -> bool:
-    return bool(context.raw_text) and context.content_type not in {"image", "file", "files"}
+    return bool(context.raw_text) and context.content_type not in {
+        "image",
+        "file",
+        "files",
+    }
 
 
 def _json_pretty(context: ActionContext) -> ActionResult:
@@ -63,13 +67,17 @@ def _json_escape(context: ActionContext) -> ActionResult:
 
 def _b64_encode(context: ActionContext) -> ActionResult:
     encoded = base64.b64encode(context.raw_text.encode("utf-8")).decode("ascii")
-    return ActionResult(kind="text", value=encoded, preview=True, copy_to_clipboard=True)
+    return ActionResult(
+        kind="text", value=encoded, preview=True, copy_to_clipboard=True
+    )
 
 
 def _b64_decode(context: ActionContext) -> ActionResult:
     raw = "".join(context.raw_text.split())
     decoded = base64.b64decode(raw, validate=True)
-    return ActionResult(kind="text", value=decoded.decode("utf-8"), preview=True, copy_to_clipboard=True)
+    return ActionResult(
+        kind="text", value=decoded.decode("utf-8"), preview=True, copy_to_clipboard=True
+    )
 
 
 def _can_decode_base64(context: ActionContext) -> bool:

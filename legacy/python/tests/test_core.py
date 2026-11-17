@@ -61,7 +61,13 @@ class FakeActionDB:
 
 
 class _FakeHTMLResponse:
-    def __init__(self, body, content_type="text/html; charset=utf-8", status_code=200, headers=None):
+    def __init__(
+        self,
+        body,
+        content_type="text/html; charset=utf-8",
+        status_code=200,
+        headers=None,
+    ):
         self._body = body.encode("utf-8") if isinstance(body, str) else body
         self.headers = {"Content-Type": content_type}
         if headers:
@@ -142,7 +148,9 @@ class CoreActionTests(unittest.TestCase):
         db = FakeActionDB([(1, "fetch", r".*", "fetch_title", "{}", 1, 0)])
         manager = ClipboardActionManager(db)
         emitted = []
-        manager.action_completed.connect(lambda action_name, result: emitted.append((action_name, result)))
+        manager.action_completed.connect(
+            lambda action_name, result: emitted.append((action_name, result))
+        )
 
         manager.shutdown(wait_timeout_ms=1)
         manager._handle_title_result({"title": "Example", "item_id": 9}, "fetch")
@@ -153,7 +161,9 @@ class CoreActionTests(unittest.TestCase):
     @unittest.skipUnless(HAS_WEB, "web libraries not installed")
     def test_fetch_title_logic_blocks_private_urls_before_request(self):
         with mock.patch("smartclipboard_core.actions.requests.get") as get_mock:
-            result = ClipboardActionManager._fetch_title_logic("http://127.0.0.1/admin", 5)
+            result = ClipboardActionManager._fetch_title_logic(
+                "http://127.0.0.1/admin", 5
+            )
 
         get_mock.assert_not_called()
         self.assertEqual(result["title"], None)
@@ -161,12 +171,21 @@ class CoreActionTests(unittest.TestCase):
 
     @unittest.skipUnless(HAS_WEB, "web libraries not installed")
     def test_fetch_title_logic_returns_html_title_for_safe_url(self):
-        response = _FakeHTMLResponse("<html><head><title>Example Title</title></head><body></body></html>")
-        with mock.patch(
-            "smartclipboard_core.actions.socket.getaddrinfo",
-            return_value=[(0, 0, 0, "", ("93.184.216.34", 443))],
-        ), mock.patch("smartclipboard_core.actions.requests.get", return_value=response):
-            result = ClipboardActionManager._fetch_title_logic("https://example.com/path", 8)
+        response = _FakeHTMLResponse(
+            "<html><head><title>Example Title</title></head><body></body></html>"
+        )
+        with (
+            mock.patch(
+                "smartclipboard_core.actions.socket.getaddrinfo",
+                return_value=[(0, 0, 0, "", ("93.184.216.34", 443))],
+            ),
+            mock.patch(
+                "smartclipboard_core.actions.requests.get", return_value=response
+            ),
+        ):
+            result = ClipboardActionManager._fetch_title_logic(
+                "https://example.com/path", 8
+            )
 
         self.assertEqual(result["title"], "Example Title")
         self.assertEqual(result["item_id"], 8)
@@ -174,11 +193,16 @@ class CoreActionTests(unittest.TestCase):
 
     @unittest.skipUnless(HAS_WEB, "web libraries not installed")
     def test_fetch_title_logic_blocks_private_hostname_after_dns_resolution(self):
-        with mock.patch(
-            "smartclipboard_core.actions.socket.getaddrinfo",
-            return_value=[(0, 0, 0, "", ("10.0.0.8", 80))],
-        ), mock.patch("smartclipboard_core.actions.requests.get") as get_mock:
-            result = ClipboardActionManager._fetch_title_logic("http://internal.example/path", 6)
+        with (
+            mock.patch(
+                "smartclipboard_core.actions.socket.getaddrinfo",
+                return_value=[(0, 0, 0, "", ("10.0.0.8", 80))],
+            ),
+            mock.patch("smartclipboard_core.actions.requests.get") as get_mock,
+        ):
+            result = ClipboardActionManager._fetch_title_logic(
+                "http://internal.example/path", 6
+            )
 
         get_mock.assert_not_called()
         self.assertEqual(result["title"], None)
@@ -191,11 +215,19 @@ class CoreActionTests(unittest.TestCase):
             status_code=302,
             headers={"Location": "http://10.0.0.5/admin"},
         )
-        with mock.patch(
-            "smartclipboard_core.actions.socket.getaddrinfo",
-            return_value=[(0, 0, 0, "", ("93.184.216.34", 80))],
-        ), mock.patch("smartclipboard_core.actions.requests.get", return_value=redirect_response) as get_mock:
-            result = ClipboardActionManager._fetch_title_logic("http://example.com/start", 10)
+        with (
+            mock.patch(
+                "smartclipboard_core.actions.socket.getaddrinfo",
+                return_value=[(0, 0, 0, "", ("93.184.216.34", 80))],
+            ),
+            mock.patch(
+                "smartclipboard_core.actions.requests.get",
+                return_value=redirect_response,
+            ) as get_mock,
+        ):
+            result = ClipboardActionManager._fetch_title_logic(
+                "http://example.com/start", 10
+            )
 
         self.assertEqual(get_mock.call_count, 1)
         self.assertEqual(result["title"], None)
@@ -223,7 +255,9 @@ class CoreActionTests(unittest.TestCase):
         db = FakeActionDB([])
         manager = ClipboardActionManager(db)
         started_workers = []
-        manager.threadpool.start = cast(Any, lambda worker: started_workers.append(worker))
+        manager.threadpool.start = cast(
+            Any, lambda worker: started_workers.append(worker)
+        )
 
         manager.fetch_url_title_async("https://example.com/post", 1, "fetch")
         manager.fetch_url_title_async("https://example.com/post", 2, "fetch")
@@ -241,7 +275,9 @@ class CoreActionTests(unittest.TestCase):
         start_calls = []
         manager.threadpool.start = cast(Any, lambda worker: start_calls.append(worker))
         emitted = []
-        manager.action_completed.connect(lambda action_name, result: emitted.append((action_name, result)))
+        manager.action_completed.connect(
+            lambda action_name, result: emitted.append((action_name, result))
+        )
 
         manager.fetch_url_title_async("https://example.com/cache", 3, "fetch")
 
@@ -274,10 +310,15 @@ class CoreActionTests(unittest.TestCase):
         manager._pending_by_url["https://example.com/shared"] = {1, 2}
         manager._pending_action_name_by_url["https://example.com/shared"] = "fetch"
 
-        manager._handle_title_result({"url": "https://example.com/shared", "title": "Shared Title"}, "https://example.com/shared")
+        manager._handle_title_result(
+            {"url": "https://example.com/shared", "title": "Shared Title"},
+            "https://example.com/shared",
+        )
 
         self.assertEqual(db.updated_titles, [(1, "Shared Title"), (2, "Shared Title")])
-        self.assertEqual(manager._title_cache["https://example.com/shared"], "Shared Title")
+        self.assertEqual(
+            manager._title_cache["https://example.com/shared"], "Shared Title"
+        )
 
     def test_handle_title_result_ignores_stale_item_url(self):
         db = FakeActionDB([])
@@ -286,7 +327,10 @@ class CoreActionTests(unittest.TestCase):
         manager._pending_by_url["https://example.com/original"] = {5}
         manager._pending_action_name_by_url["https://example.com/original"] = "fetch"
 
-        manager._handle_title_result({"url": "https://example.com/original", "title": "Late Title"}, "https://example.com/original")
+        manager._handle_title_result(
+            {"url": "https://example.com/original", "title": "Late Title"},
+            "https://example.com/original",
+        )
 
         self.assertEqual(db.updated_titles, [])
 
@@ -363,7 +407,9 @@ class CoreDatabaseTests(unittest.TestCase):
             conn.close()
 
         self.assertEqual(inspect_restore_database(minimal_path)[2], "minimal")
-        self.assertEqual(validate_restore_database(minimal_path, mode="minimal"), (True, None))
+        self.assertEqual(
+            validate_restore_database(minimal_path, mode="minimal"), (True, None)
+        )
         full_valid, full_error = validate_restore_database(minimal_path, mode="full")
         self.assertFalse(full_valid)
         self.assertIn("missing required table", str(full_error))
@@ -372,7 +418,9 @@ class CoreDatabaseTests(unittest.TestCase):
         full_db = ClipboardDB(db_file=full_path, app_dir=self.tmpdir.name)
         full_db.close()
         self.assertEqual(inspect_restore_database(full_path)[2], "full")
-        self.assertEqual(validate_restore_database(full_path, mode="full"), (True, None))
+        self.assertEqual(
+            validate_restore_database(full_path, mode="full"), (True, None)
+        )
 
     def test_replace_database_from_backup_removes_target_wal_sidecars(self):
         source_path = os.path.join(self.tmpdir.name, "source.db")
@@ -408,7 +456,9 @@ class CoreDatabaseTests(unittest.TestCase):
         self.assertFalse(self.db.update_snippet(999999, "name", "content"))
         self.assertFalse(self.db.delete_snippet(999999))
 
-    def test_unique_indexes_merge_collection_duplicates_and_clear_duplicate_shortcuts(self):
+    def test_unique_indexes_merge_collection_duplicates_and_clear_duplicate_shortcuts(
+        self,
+    ):
         self.db.close()
         if os.path.exists(self.db_path):
             os.remove(self.db_path)
@@ -425,8 +475,12 @@ class CoreDatabaseTests(unittest.TestCase):
                 "CREATE TABLE history (id INTEGER PRIMARY KEY AUTOINCREMENT, content TEXT, image_data BLOB, type TEXT, timestamp TEXT, collection_id INTEGER)"
             )
             cursor.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)")
-            cursor.execute("INSERT INTO collections (id, name, icon, color, created_at) VALUES (1, 'Work', '', '', '')")
-            cursor.execute("INSERT INTO collections (id, name, icon, color, created_at) VALUES (2, ' Work ', '', '', '')")
+            cursor.execute(
+                "INSERT INTO collections (id, name, icon, color, created_at) VALUES (1, 'Work', '', '', '')"
+            )
+            cursor.execute(
+                "INSERT INTO collections (id, name, icon, color, created_at) VALUES (2, ' Work ', '', '', '')"
+            )
             cursor.execute(
                 "INSERT INTO history (id, content, image_data, type, timestamp, collection_id) VALUES (1, 'item', NULL, 'TEXT', '2026-04-01 00:00:00', 2)"
             )
@@ -481,7 +535,9 @@ class CoreDatabaseTests(unittest.TestCase):
             )
             before = dict(cursor.fetchall())
 
-        ok = self.db.update_pin_orders([pinned_ids[1], invalid_unpinned_id, pinned_ids[0]])
+        ok = self.db.update_pin_orders(
+            [pinned_ids[1], invalid_unpinned_id, pinned_ids[0]]
+        )
         self.assertFalse(ok)
 
         with self.db.lock:
@@ -631,7 +687,9 @@ class CoreDatabaseTests(unittest.TestCase):
         self.assertEqual(rows[0][6], "deleted title")
 
     def test_restore_item_merges_duplicate_file_without_creating_new_row(self):
-        file_content = file_content_from_paths([os.path.join(self.tmpdir.name, "a.txt")])
+        file_content = file_content_from_paths(
+            [os.path.join(self.tmpdir.name, "a.txt")]
+        )
         deleted_item_id = self.db.add_item(file_content, None, "FILE")
         self.db.set_item_tags(deleted_item_id, "archive")
         self.db.increment_use_count(deleted_item_id)
@@ -680,9 +738,15 @@ class CoreDatabaseTests(unittest.TestCase):
         self.assertTrue(self.db.add_copy_rule("trim-rule", r"\s+", "trim"))
         self.assertTrue(self.db.is_duplicate_copy_rule(r"\s+", "trim", ""))
 
-        self.assertFalse(self.db.is_duplicate_clipboard_action(r"https?://", "fetch_title", "{}"))
-        self.assertTrue(self.db.add_clipboard_action("fetch", r"https?://", "fetch_title", "{}"))
-        self.assertTrue(self.db.is_duplicate_clipboard_action(r"https?://", "fetch_title", "{}"))
+        self.assertFalse(
+            self.db.is_duplicate_clipboard_action(r"https?://", "fetch_title", "{}")
+        )
+        self.assertTrue(
+            self.db.add_clipboard_action("fetch", r"https?://", "fetch_title", "{}")
+        )
+        self.assertTrue(
+            self.db.is_duplicate_clipboard_action(r"https?://", "fetch_title", "{}")
+        )
 
     def test_move_items_to_collection_bulk(self):
         item_a = self.db.add_item("bulk-a", None, "TEXT")
@@ -691,7 +755,9 @@ class CoreDatabaseTests(unittest.TestCase):
         collection_id = self.db.add_collection("bulk")
         self.assertTrue(collection_id)
 
-        moved = self.db.move_items_to_collection([item_a, item_b, item_b, item_c], collection_id)
+        moved = self.db.move_items_to_collection(
+            [item_a, item_b, item_b, item_c], collection_id
+        )
         self.assertEqual(moved, 3)
 
         with self.db.lock:
@@ -723,8 +789,12 @@ class CoreDatabaseTests(unittest.TestCase):
         self.assertTrue(self.db.assign_to_collection(item_id, collection_id))
         self.db.increment_use_count(item_id)
         self.db.increment_use_count(item_id)
-        self.assertTrue(self.db.set_item_metadata(item_id, timestamp="2000-01-01 00:00:00"))
-        self.assertTrue(self.db.set_item_metadata(other_id, timestamp="2000-01-02 00:00:00"))
+        self.assertTrue(
+            self.db.set_item_metadata(item_id, timestamp="2000-01-01 00:00:00")
+        )
+        self.assertTrue(
+            self.db.set_item_metadata(other_id, timestamp="2000-01-02 00:00:00")
+        )
 
         updated_id = self.db.add_item("duplicate-text", None, "LINK")
 
@@ -750,14 +820,18 @@ class CoreDatabaseTests(unittest.TestCase):
         with open(file_b, "w", encoding="utf-8") as fh:
             fh.write("beta")
 
-        first_id = self.db.add_item(file_content_from_paths([file_a, file_b]), None, "FILE")
+        first_id = self.db.add_item(
+            file_content_from_paths([file_a, file_b]), None, "FILE"
+        )
         self.assertTrue(first_id)
         self.db.set_item_tags(first_id, "files")
         self.db.set_note(first_id, "keep file metadata")
         self.db.toggle_bookmark(first_id)
         self.db.increment_use_count(first_id)
 
-        updated_id = self.db.add_item(file_content_from_paths([file_b, file_a]), None, "FILE")
+        updated_id = self.db.add_item(
+            file_content_from_paths([file_b, file_a]), None, "FILE"
+        )
 
         self.assertEqual(updated_id, first_id)
         with self.db.lock:
@@ -804,7 +878,9 @@ class CoreDatabaseTests(unittest.TestCase):
             self.assertEqual(len(items), 1)
             restored = dst_db.get_content(items[0][0])
             if restored is None:
-                self.fail("Imported image item could not be loaded from the destination DB")
+                self.fail(
+                    "Imported image item could not be loaded from the destination DB"
+                )
             content, blob, ptype = restored
             self.assertEqual(content, "[이미지 캡처]")
             self.assertEqual(blob, image_bytes)
@@ -836,7 +912,9 @@ class CoreDatabaseTests(unittest.TestCase):
         self.assertEqual(imported, 0)
         self.assertTrue(manager.last_import_report["success"])
         self.assertEqual(manager.last_import_report["skipped"], 1)
-        self.assertIn("이미지 항목이 너무 커서", "\n".join(manager.last_import_report["warnings"]))
+        self.assertIn(
+            "이미지 항목이 너무 커서", "\n".join(manager.last_import_report["warnings"])
+        )
         self.assertEqual(self.db.get_items("", "전체"), [])
 
     def test_json_migration_round_trip_preserves_url_title(self):
@@ -845,7 +923,9 @@ class CoreDatabaseTests(unittest.TestCase):
         self.db.update_url_title(item_id, "Example Page Title")
 
         export_path = os.path.join(self.tmpdir.name, "url-title-export.json")
-        exported = ExportImportManager(self.db).export_json(export_path, include_metadata=True)
+        exported = ExportImportManager(self.db).export_json(
+            export_path, include_metadata=True
+        )
         self.assertEqual(exported, 1)
 
         with open(export_path, "r", encoding="utf-8") as fh:
@@ -863,7 +943,10 @@ class CoreDatabaseTests(unittest.TestCase):
             self.assertEqual(ExportImportManager(dst_db).import_json(export_path), 1)
             with dst_db.lock:
                 cursor = dst_db.conn.cursor()
-                cursor.execute("SELECT url_title FROM history WHERE content = ?", ("https://example.com/title",))
+                cursor.execute(
+                    "SELECT url_title FROM history WHERE content = ?",
+                    ("https://example.com/title",),
+                )
                 row = cursor.fetchone()
             self.assertEqual(row[0], "Example Page Title")
         finally:
@@ -891,7 +974,10 @@ class CoreDatabaseTests(unittest.TestCase):
         with open(json_path, "r", encoding="utf-8") as fh:
             payload = json.load(fh)
         self.assertEqual(payload["items"][0]["type"], "FILE")
-        self.assertEqual(payload["items"][0]["file_paths"], [os.path.abspath(file_a), os.path.abspath(folder_b)])
+        self.assertEqual(
+            payload["items"][0]["file_paths"],
+            [os.path.abspath(file_a), os.path.abspath(folder_b)],
+        )
 
         dst_tmp = _workspace_tempdir()
         dst_db = None
@@ -921,7 +1007,9 @@ class CoreDatabaseTests(unittest.TestCase):
                 csv_db.close()
             dst_tmp.cleanup()
 
-    def test_import_json_file_paths_rejects_relative_paths_but_keeps_absolute_and_file_urls(self):
+    def test_import_json_file_paths_rejects_relative_paths_but_keeps_absolute_and_file_urls(
+        self,
+    ):
         file_a = os.path.join(self.tmpdir.name, "import-a.txt")
         file_b = os.path.join(self.tmpdir.name, "import-b.txt")
         with open(file_a, "w", encoding="utf-8") as fh:
@@ -949,9 +1037,13 @@ class CoreDatabaseTests(unittest.TestCase):
         self.assertEqual(imported, 1)
         self.assertIn("상대 경로", "\n".join(manager.last_import_report["warnings"]))
         restored = self.db.get_content(self.db.get_items("", "전체")[0][0])
-        self.assertEqual(restored, (file_content_from_paths([file_a, file_b]), None, "FILE"))
+        self.assertEqual(
+            restored, (file_content_from_paths([file_a, file_b]), None, "FILE")
+        )
 
-    def test_import_csv_file_paths_rejects_relative_paths_but_keeps_absolute_and_file_urls(self):
+    def test_import_csv_file_paths_rejects_relative_paths_but_keeps_absolute_and_file_urls(
+        self,
+    ):
         file_a = os.path.join(self.tmpdir.name, "csv-import-a.txt")
         file_b = os.path.join(self.tmpdir.name, "csv-import-b.txt")
         with open(file_a, "w", encoding="utf-8") as fh:
@@ -963,7 +1055,15 @@ class CoreDatabaseTests(unittest.TestCase):
         with open(import_path, "w", encoding="utf-8-sig", newline="") as fh:
             writer = csv.writer(fh)
             writer.writerow(["내용", "유형", "시간", "고정", "사용횟수"])
-            writer.writerow([f"relative.txt\n{file_a}\n{Path(file_b).as_uri()}", "FILE", "2026-04-10 10:00:00", "아니오", "0"])
+            writer.writerow(
+                [
+                    f"relative.txt\n{file_a}\n{Path(file_b).as_uri()}",
+                    "FILE",
+                    "2026-04-10 10:00:00",
+                    "아니오",
+                    "0",
+                ]
+            )
 
         manager = ExportImportManager(self.db)
         imported = manager.import_csv(import_path)
@@ -971,7 +1071,9 @@ class CoreDatabaseTests(unittest.TestCase):
         self.assertEqual(imported, 1)
         self.assertIn("상대 경로", "\n".join(manager.last_import_report["warnings"]))
         restored = self.db.get_content(self.db.get_items("", "전체")[0][0])
-        self.assertEqual(restored, (file_content_from_paths([file_a, file_b]), None, "FILE"))
+        self.assertEqual(
+            restored, (file_content_from_paths([file_a, file_b]), None, "FILE")
+        )
 
     def test_export_and_import_reports_capture_summary_details(self):
         item_id = self.db.add_item("report-item", None, "TEXT")
@@ -998,7 +1100,9 @@ class CoreDatabaseTests(unittest.TestCase):
             self.assertTrue(dst_manager.last_import_report["success"])
             self.assertEqual(dst_manager.last_import_report["format"], "json")
             self.assertIsNotNone(dst_manager.last_import_report["backup_path"])
-            self.assertTrue(os.path.exists(dst_manager.last_import_report["backup_path"]))
+            self.assertTrue(
+                os.path.exists(dst_manager.last_import_report["backup_path"])
+            )
         finally:
             if dst_db is not None:
                 dst_db.close()
@@ -1052,8 +1156,16 @@ class CoreDatabaseTests(unittest.TestCase):
     def test_import_json_rolls_back_all_rows_on_unexpected_failure(self):
         payload = {
             "items": [
-                {"content": "first-item", "type": "TEXT", "timestamp": "2026-04-10 10:00:00"},
-                {"content": "second-item", "type": "TEXT", "timestamp": "2026-04-10 10:01:00"},
+                {
+                    "content": "first-item",
+                    "type": "TEXT",
+                    "timestamp": "2026-04-10 10:00:00",
+                },
+                {
+                    "content": "second-item",
+                    "type": "TEXT",
+                    "timestamp": "2026-04-10 10:01:00",
+                },
             ]
         }
         import_path = os.path.join(self.tmpdir.name, "rollback.json")
@@ -1064,13 +1176,19 @@ class CoreDatabaseTests(unittest.TestCase):
         original_add_item_locked = self.db._add_item_locked
         call_count = {"value": 0}
 
-        def failing_add_item_locked(cursor, content, image_data, type_tag, timestamp=None):
+        def failing_add_item_locked(
+            cursor, content, image_data, type_tag, timestamp=None
+        ):
             call_count["value"] += 1
             if call_count["value"] == 2:
                 raise RuntimeError("simulated import failure")
-            return original_add_item_locked(cursor, content, image_data, type_tag, timestamp=timestamp)
+            return original_add_item_locked(
+                cursor, content, image_data, type_tag, timestamp=timestamp
+            )
 
-        with mock.patch.object(self.db, "_add_item_locked", side_effect=failing_add_item_locked):
+        with mock.patch.object(
+            self.db, "_add_item_locked", side_effect=failing_add_item_locked
+        ):
             imported = manager.import_json(import_path)
 
         self.assertEqual(imported, -1)
@@ -1086,26 +1204,36 @@ class CoreDatabaseTests(unittest.TestCase):
         with open(file_b, "w", encoding="utf-8") as fh:
             fh.write("beta")
 
-        item_id = self.db.add_item(file_content_from_paths([file_a, file_b]), None, "FILE")
+        item_id = self.db.add_item(
+            file_content_from_paths([file_a, file_b]), None, "FILE"
+        )
         expected_signature = file_signature_from_paths([file_a, file_b])
         with self.db.lock:
             cursor = self.db.conn.cursor()
-            cursor.execute("UPDATE history SET file_signature = '' WHERE id = ?", (item_id,))
+            cursor.execute(
+                "UPDATE history SET file_signature = '' WHERE id = ?", (item_id,)
+            )
             self.db.conn.commit()
 
         self.db.create_tables()
 
         with self.db.lock:
             cursor = self.db.conn.cursor()
-            cursor.execute("SELECT file_signature FROM history WHERE id = ?", (item_id,))
+            cursor.execute(
+                "SELECT file_signature FROM history WHERE id = ?", (item_id,)
+            )
             restored_signature = cursor.fetchone()[0]
         self.assertEqual(restored_signature, expected_signature)
 
     def test_cleanup_uses_timestamp_order_for_refreshed_duplicates(self):
         first_id = self.db.add_item("duplicate-cleanup", None, "TEXT")
         second_id = self.db.add_item("keep-or-delete", None, "TEXT")
-        self.assertTrue(self.db.set_item_metadata(first_id, timestamp="2000-01-01 00:00:00"))
-        self.assertTrue(self.db.set_item_metadata(second_id, timestamp="2000-01-02 00:00:00"))
+        self.assertTrue(
+            self.db.set_item_metadata(first_id, timestamp="2000-01-01 00:00:00")
+        )
+        self.assertTrue(
+            self.db.set_item_metadata(second_id, timestamp="2000-01-02 00:00:00")
+        )
 
         refreshed_id = self.db.add_item("duplicate-cleanup", None, "TEXT")
         self.assertEqual(refreshed_id, first_id)
@@ -1152,7 +1280,9 @@ class CoreDatabaseTests(unittest.TestCase):
         self.db.set_item_metadata(item_id, collection_id=source_collection_id)
 
         export_path = os.path.join(self.tmpdir.name, "collections-export.json")
-        exported = ExportImportManager(self.db).export_json(export_path, include_metadata=True)
+        exported = ExportImportManager(self.db).export_json(
+            export_path, include_metadata=True
+        )
         self.assertEqual(exported, 1)
 
         dst_tmp = _workspace_tempdir()
@@ -1186,14 +1316,22 @@ class CoreDatabaseTests(unittest.TestCase):
                 dst_db.close()
             dst_tmp.cleanup()
 
-    def test_export_filters_match_across_formats_and_keep_image_binary_only_in_json(self):
+    def test_export_filters_match_across_formats_and_keep_image_binary_only_in_json(
+        self,
+    ):
         old_image_id = self.db.add_item("[이미지 캡처]", b"old-image", "IMAGE")
         new_image_id = self.db.add_item("[이미지 캡처]", b"new-image", "IMAGE")
         text_id = self.db.add_item("visible-text", None, "TEXT")
 
-        self.assertTrue(self.db.set_item_metadata(old_image_id, timestamp="2026-03-20 09:00:00"))
-        self.assertTrue(self.db.set_item_metadata(new_image_id, timestamp="2026-03-25 09:00:00"))
-        self.assertTrue(self.db.set_item_metadata(text_id, timestamp="2026-03-25 10:00:00"))
+        self.assertTrue(
+            self.db.set_item_metadata(old_image_id, timestamp="2026-03-20 09:00:00")
+        )
+        self.assertTrue(
+            self.db.set_item_metadata(new_image_id, timestamp="2026-03-25 09:00:00")
+        )
+        self.assertTrue(
+            self.db.set_item_metadata(text_id, timestamp="2026-03-25 10:00:00")
+        )
 
         manager = ExportImportManager(self.db)
         date_from = datetime.date(2026, 3, 25)
@@ -1201,9 +1339,16 @@ class CoreDatabaseTests(unittest.TestCase):
         csv_path = os.path.join(self.tmpdir.name, "filtered.csv")
         md_path = os.path.join(self.tmpdir.name, "filtered.md")
 
-        self.assertEqual(manager.export_json(json_path, filter_type="IMAGE", date_from=date_from), 1)
-        self.assertEqual(manager.export_csv(csv_path, filter_type="IMAGE", date_from=date_from), 1)
-        self.assertEqual(manager.export_markdown(md_path, filter_type="IMAGE", date_from=date_from), 1)
+        self.assertEqual(
+            manager.export_json(json_path, filter_type="IMAGE", date_from=date_from), 1
+        )
+        self.assertEqual(
+            manager.export_csv(csv_path, filter_type="IMAGE", date_from=date_from), 1
+        )
+        self.assertEqual(
+            manager.export_markdown(md_path, filter_type="IMAGE", date_from=date_from),
+            1,
+        )
 
         with open(json_path, "r", encoding="utf-8") as fh:
             json_payload = json.load(fh)
@@ -1227,7 +1372,9 @@ class CoreDatabaseTests(unittest.TestCase):
         csv_path = os.path.join(self.tmpdir.name, "image-placeholder.csv")
         with open(csv_path, "w", encoding="utf-8-sig", newline="") as fh:
             fh.write("내용,유형,시간,고정,사용횟수\n")
-            fh.write('"[이미지 항목 - 바이너리 제외]",IMAGE,2026-04-01 10:00:00,아니오,0\n')
+            fh.write(
+                '"[이미지 항목 - 바이너리 제외]",IMAGE,2026-04-01 10:00:00,아니오,0\n'
+            )
 
         imported = ExportImportManager(self.db).import_csv(csv_path)
 
@@ -1245,7 +1392,10 @@ class CoreDatabaseTests(unittest.TestCase):
         self.assertEqual(imported, 1)
         with self.db.lock:
             cursor = self.db.conn.cursor()
-            cursor.execute("SELECT pinned, pin_order, use_count FROM history WHERE content = ?", ("csv-meta",))
+            cursor.execute(
+                "SELECT pinned, pin_order, use_count FROM history WHERE content = ?",
+                ("csv-meta",),
+            )
             row = cursor.fetchone()
         self.assertEqual(row[0], 1)
         self.assertGreaterEqual(row[1], 0)
@@ -1309,8 +1459,12 @@ class CoreDatabaseTests(unittest.TestCase):
         self.assertEqual(imported, 1)
         item = self.db.get_items("", "전체")[0]
         stored = datetime.datetime.strptime(item[3], "%Y-%m-%d %H:%M:%S")
-        self.assertGreaterEqual(stored, before.replace(microsecond=0) - datetime.timedelta(seconds=1))
-        self.assertLessEqual(stored, after.replace(microsecond=0) + datetime.timedelta(seconds=1))
+        self.assertGreaterEqual(
+            stored, before.replace(microsecond=0) - datetime.timedelta(seconds=1)
+        )
+        self.assertLessEqual(
+            stored, after.replace(microsecond=0) + datetime.timedelta(seconds=1)
+        )
 
     def test_file_path_status_helpers_report_missing_paths(self):
         existing_path = os.path.join(self.tmpdir.name, "exists.txt")
@@ -1323,35 +1477,57 @@ class CoreDatabaseTests(unittest.TestCase):
         self.assertIn("사용 가능 1개, 누락 1개", build_file_paths_tooltip(paths))
         self.assertIn("사용 가능 1개, 누락 1개", build_file_paths_detail_text(paths))
 
-    def test_execute_add_column_allows_duplicate_column_but_raises_other_operational_errors(self):
+    def test_execute_add_column_allows_duplicate_column_but_raises_other_operational_errors(
+        self,
+    ):
         conn = sqlite3.connect(":memory:")
         try:
             cursor = conn.cursor()
-            cursor.execute("CREATE TABLE history (id INTEGER PRIMARY KEY, pinned INTEGER DEFAULT 0)")
+            cursor.execute(
+                "CREATE TABLE history (id INTEGER PRIMARY KEY, pinned INTEGER DEFAULT 0)"
+            )
 
-            _execute_add_column(cursor, "ALTER TABLE history ADD COLUMN pinned INTEGER DEFAULT 0")
+            _execute_add_column(
+                cursor, "ALTER TABLE history ADD COLUMN pinned INTEGER DEFAULT 0"
+            )
 
             with self.assertRaises(sqlite3.OperationalError):
-                _execute_add_column(cursor, "ALTER TABLE missing_table ADD COLUMN value TEXT")
+                _execute_add_column(
+                    cursor, "ALTER TABLE missing_table ADD COLUMN value TEXT"
+                )
         finally:
             conn.close()
 
     def test_rule_and_action_updates_respect_priority_order(self):
         self.assertTrue(self.db.add_copy_rule("trim", r"\s+", "trim"))
-        self.assertTrue(self.db.add_copy_rule("replace", r"foo", "custom_replace", "bar"))
+        self.assertTrue(
+            self.db.add_copy_rule("replace", r"foo", "custom_replace", "bar")
+        )
         rules = self.db.get_copy_rules()
         trim_id = next(rule[0] for rule in rules if rule[1] == "trim")
         replace_id = next(rule[0] for rule in rules if rule[1] == "replace")
 
-        self.assertTrue(self.db.update_copy_rule(replace_id, "replace-updated", r"foo+", "custom_replace", "baz"))
+        self.assertTrue(
+            self.db.update_copy_rule(
+                replace_id, "replace-updated", r"foo+", "custom_replace", "baz"
+            )
+        )
         self.assertTrue(self.db.update_copy_rule_priorities([replace_id, trim_id]))
         ordered_rules = self.db.get_copy_rules()
         self.assertEqual([rule[0] for rule in ordered_rules[:2]], [replace_id, trim_id])
         updated_rule = next(rule for rule in ordered_rules if rule[0] == replace_id)
-        self.assertEqual(updated_rule[1:5], ("replace-updated", r"foo+", "custom_replace", "baz"))
+        self.assertEqual(
+            updated_rule[1:5], ("replace-updated", r"foo+", "custom_replace", "baz")
+        )
 
-        self.assertTrue(self.db.add_clipboard_action("notify", r"foo", "notify", '{"message":"hello"}'))
-        self.assertTrue(self.db.add_clipboard_action("format", r"bar", "format_email", "{}"))
+        self.assertTrue(
+            self.db.add_clipboard_action(
+                "notify", r"foo", "notify", '{"message":"hello"}'
+            )
+        )
+        self.assertTrue(
+            self.db.add_clipboard_action("format", r"bar", "format_email", "{}")
+        )
         actions = self.db.get_clipboard_actions()
         notify_id = next(action[0] for action in actions if action[1] == "notify")
         format_id = next(action[0] for action in actions if action[1] == "format")
@@ -1365,11 +1541,20 @@ class CoreDatabaseTests(unittest.TestCase):
                 '{"mode":"lower"}',
             )
         )
-        self.assertTrue(self.db.update_clipboard_action_priorities([format_id, notify_id]))
+        self.assertTrue(
+            self.db.update_clipboard_action_priorities([format_id, notify_id])
+        )
         ordered_actions = self.db.get_clipboard_actions()
-        self.assertEqual([action[0] for action in ordered_actions[:2]], [format_id, notify_id])
-        updated_action = next(action for action in ordered_actions if action[0] == format_id)
-        self.assertEqual(updated_action[1:5], ("format-updated", r"bar+", "transform", '{"mode":"lower"}'))
+        self.assertEqual(
+            [action[0] for action in ordered_actions[:2]], [format_id, notify_id]
+        )
+        updated_action = next(
+            action for action in ordered_actions if action[0] == format_id
+        )
+        self.assertEqual(
+            updated_action[1:5],
+            ("format-updated", r"bar+", "transform", '{"mode":"lower"}'),
+        )
 
     @unittest.skipUnless(HAS_CRYPTO, "cryptography not installed")
     def test_change_master_password_reencrypts_existing_vault_items(self):
@@ -1523,15 +1708,21 @@ class CoreDatabaseSearchTests(unittest.TestCase):
         self.assertTrue(collection_id)
         self.assertTrue(self.db.assign_to_collection(categorized_id, collection_id))
 
-        uncategorized_items = {row[0] for row in self.db.search_items("", uncategorized=True)}
+        uncategorized_items = {
+            row[0] for row in self.db.search_items("", uncategorized=True)
+        }
         self.assertIn(uncategorized_id, uncategorized_items)
         self.assertNotIn(categorized_id, uncategorized_items)
 
-        uncategorized_search = {row[0] for row in self.db.search_items("only", uncategorized=True)}
+        uncategorized_search = {
+            row[0] for row in self.db.search_items("only", uncategorized=True)
+        }
         self.assertIn(uncategorized_id, uncategorized_search)
         self.assertNotIn(categorized_id, uncategorized_search)
 
-    def test_search_items_empty_query_supports_tag_and_collection_filters_together(self):
+    def test_search_items_empty_query_supports_tag_and_collection_filters_together(
+        self,
+    ):
         target_id = self.db.add_item("target-item", None, "TEXT")
         tag_only_id = self.db.add_item("tag-only", None, "TEXT")
         collection_only_id = self.db.add_item("collection-only", None, "TEXT")
@@ -1552,7 +1743,9 @@ class CoreDatabaseSearchTests(unittest.TestCase):
         self.assertNotIn(tag_only_id, ids)
         self.assertNotIn(collection_only_id, ids)
 
-    def test_search_items_empty_query_supports_tag_and_uncategorized_filters_together(self):
+    def test_search_items_empty_query_supports_tag_and_uncategorized_filters_together(
+        self,
+    ):
         target_id = self.db.add_item("target-uncategorized", None, "TEXT")
         categorized_id = self.db.add_item("categorized", None, "TEXT")
         no_tag_id = self.db.add_item("no-tag", None, "TEXT")
@@ -1594,8 +1787,12 @@ class CoreDatabaseSearchTests(unittest.TestCase):
         target_id = self.db.add_item("search-duplicate", None, "TEXT")
         other_id = self.db.add_item("search-other", None, "TEXT")
 
-        self.assertTrue(self.db.set_item_metadata(target_id, timestamp="2000-01-01 00:00:00"))
-        self.assertTrue(self.db.set_item_metadata(other_id, timestamp="2000-01-02 00:00:00"))
+        self.assertTrue(
+            self.db.set_item_metadata(target_id, timestamp="2000-01-01 00:00:00")
+        )
+        self.assertTrue(
+            self.db.set_item_metadata(other_id, timestamp="2000-01-02 00:00:00")
+        )
         self.assertEqual(self.db.search_items("")[0][0], other_id)
 
         updated_id = self.db.add_item("search-duplicate", None, "TEXT")

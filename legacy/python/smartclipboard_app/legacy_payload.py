@@ -21,7 +21,9 @@ def compute_file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build_payload_manifest(src_path: Path, payload_path: Path | None = None) -> dict[str, Any]:
+def build_payload_manifest(
+    src_path: Path, payload_path: Path | None = None
+) -> dict[str, Any]:
     manifest: dict[str, Any] = {
         "manifest_version": PAYLOAD_MANIFEST_VERSION,
         "python_minor": f"{sys.version_info.major}.{sys.version_info.minor}",
@@ -67,12 +69,18 @@ def validate_payload_manifest(
     expected_minor = str(manifest.get("python_minor") or "").strip()
     runtime_minor = f"{sys.version_info.major}.{sys.version_info.minor}"
     if expected_minor != runtime_minor:
-        return False, f"payload python minor mismatch: manifest={expected_minor or 'missing'}, runtime={runtime_minor}"
+        return (
+            False,
+            f"payload python minor mismatch: manifest={expected_minor or 'missing'}, runtime={runtime_minor}",
+        )
 
     expected_impl = str(manifest.get("python_implementation") or "").strip()
     runtime_impl = sys.implementation.name
     if expected_impl and expected_impl != runtime_impl:
-        return False, f"payload python implementation mismatch: manifest={expected_impl}, runtime={runtime_impl}"
+        return (
+            False,
+            f"payload python implementation mismatch: manifest={expected_impl}, runtime={runtime_impl}",
+        )
 
     expected_hash = str(manifest.get("source_sha256") or "").strip()
     if src_path is not None:

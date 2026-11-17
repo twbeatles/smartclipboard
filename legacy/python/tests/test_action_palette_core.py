@@ -51,7 +51,9 @@ class ActionPaletteCoreTests(unittest.TestCase):
         raw = "Banana\n\napple\nBanana\nCherry\n"
         context = build_context(raw_text=raw)
         self.assertEqual(
-            self.executor.execute(self._action("text.remove_blank_lines"), context).value,
+            self.executor.execute(
+                self._action("text.remove_blank_lines"), context
+            ).value,
             "Banana\napple\nBanana\nCherry",
         )
         self.assertEqual(
@@ -79,7 +81,9 @@ class ActionPaletteCoreTests(unittest.TestCase):
             "HELLO\r\nWORLD\r!",
         )
         self.assertEqual(
-            self.executor.execute(self._action("text.normalize_newlines"), context).value,
+            self.executor.execute(
+                self._action("text.normalize_newlines"), context
+            ).value,
             "Hello\nWorld\n!",
         )
 
@@ -183,7 +187,11 @@ class ActionPaletteCoreTests(unittest.TestCase):
         )
         self.assertEqual(decoded.value, "hello")
         binary = base64.b64encode(b"\xff\xfe").decode("ascii")
-        self.assertFalse(self._action("dev.base64_decode").is_applicable(build_context(raw_text=binary)))
+        self.assertFalse(
+            self._action("dev.base64_decode").is_applicable(
+                build_context(raw_text=binary)
+            )
+        )
 
     def test_google_search_limits_query_and_hides_when_sensitive(self):
         context = build_context(raw_text="find me")
@@ -191,7 +199,9 @@ class ActionPaletteCoreTests(unittest.TestCase):
         self.assertEqual(result.kind, "url")
         self.assertIn("google.com/search?q=", result.value)
         long_text = "x" * 800
-        limited = self.executor.execute(self._action("search.google"), build_context(raw_text=long_text))
+        limited = self.executor.execute(
+            self._action("search.google"), build_context(raw_text=long_text)
+        )
         self.assertLessEqual(len(limited.metadata.get("query", long_text[:500])), 500)
         sensitive = build_context(raw_text="find me", tags="password")
         self.assertTrue(sensitive.is_sensitive)
@@ -261,7 +271,9 @@ class ActionPaletteCoreTests(unittest.TestCase):
         long_text = "a" * 3000
         context = build_context(raw_text=long_text)
         self.assertFalse(self._action("url.qr").is_applicable(context))
-        self.assertTrue(self._action("url.qr").is_applicable(build_context(raw_text="short")))
+        self.assertTrue(
+            self._action("url.qr").is_applicable(build_context(raw_text="short"))
+        )
 
     def test_empty_and_whitespace_only_have_limited_actions(self):
         empty = build_context(raw_text="")
@@ -273,7 +285,7 @@ class ActionPaletteCoreTests(unittest.TestCase):
         self.assertNotIn("phone.format_kr", ids)
 
     def test_large_text_context_stays_local_and_fast(self):
-        raw = ("hello world\n" * 20000)
+        raw = "hello world\n" * 20000
         started = time.perf_counter()
         context = build_context(raw_text=raw)
         actions = self.registry.get_applicable(context)

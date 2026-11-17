@@ -200,7 +200,9 @@ def show_context_menu_impl(self, pos, THEMES, webbrowser):
             copy_url = _ensure(open_menu.addAction("📋 URL 복사"))
             copy_url.triggered.connect(lambda: _copy_text(self, url))
             search_action = _ensure(open_menu.addAction("🔍 Google에서 검색"))
-            search_action.triggered.connect(lambda: webbrowser.open(build_google_search_url(url)))
+            search_action.triggered.connect(
+                lambda: webbrowser.open(build_google_search_url(url))
+            )
             menu.addSeparator()
 
     pin_action = _ensure(menu.addAction("📌 고정/해제"))
@@ -217,7 +219,9 @@ def show_context_menu_impl(self, pos, THEMES, webbrowser):
     if collections:
         for cid, cname, cicon, _ccolor, _ in collections:
             c_action = _ensure(collection_menu.addAction(f"{cicon} {cname}"))
-            c_action.triggered.connect(lambda checked, col_id=cid: self.move_to_collection(col_id))
+            c_action.triggered.connect(
+                lambda checked, col_id=cid: self.move_to_collection(col_id)
+            )
         collection_menu.addSeparator()
     new_col_action = _ensure(collection_menu.addAction("➕ 새 컬렉션 만들기"))
     new_col_action.triggered.connect(self.create_collection)
@@ -228,7 +232,9 @@ def show_context_menu_impl(self, pos, THEMES, webbrowser):
     menu.addSeparator()
 
     selection_model = self.table.selectionModel()
-    selected_count = len(selection_model.selectedRows()) if selection_model is not None else 0
+    selected_count = (
+        len(selection_model.selectedRows()) if selection_model is not None else 0
+    )
     if selected_count >= 2:
         merge_action = _ensure(menu.addAction(f"🔗 {selected_count}개 병합"))
         merge_action.triggered.connect(self.merge_selected)

@@ -1,4 +1,4 @@
-﻿import importlib
+import importlib
 import inspect
 import json
 import marshal
@@ -20,13 +20,35 @@ class PayloadSyncTests(unittest.TestCase):
     def _sig_dict(func):
         signature = inspect.signature(func)
         params = list(signature.parameters.values())
-        posonly = [p.name for p in params if p.kind == inspect.Parameter.POSITIONAL_ONLY]
-        args = [p.name for p in params if p.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD]
+        posonly = [
+            p.name for p in params if p.kind == inspect.Parameter.POSITIONAL_ONLY
+        ]
+        args = [
+            p.name for p in params if p.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD
+        ]
         kwonly = [p.name for p in params if p.kind == inspect.Parameter.KEYWORD_ONLY]
-        vararg = next((p.name for p in params if p.kind == inspect.Parameter.VAR_POSITIONAL), None)
-        kwarg = next((p.name for p in params if p.kind == inspect.Parameter.VAR_KEYWORD), None)
-        defaults_count = sum(1 for p in params if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD) and p.default is not inspect.Parameter.empty)
-        kw_defaults_count = sum(1 for p in params if p.kind == inspect.Parameter.KEYWORD_ONLY and p.default is not inspect.Parameter.empty)
+        vararg = next(
+            (p.name for p in params if p.kind == inspect.Parameter.VAR_POSITIONAL), None
+        )
+        kwarg = next(
+            (p.name for p in params if p.kind == inspect.Parameter.VAR_KEYWORD), None
+        )
+        defaults_count = sum(
+            1
+            for p in params
+            if p.kind
+            in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            )
+            and p.default is not inspect.Parameter.empty
+        )
+        kw_defaults_count = sum(
+            1
+            for p in params
+            if p.kind == inspect.Parameter.KEYWORD_ONLY
+            and p.default is not inspect.Parameter.empty
+        )
         return {
             "posonly": posonly,
             "args": args,
@@ -50,13 +72,19 @@ class PayloadSyncTests(unittest.TestCase):
             else:
                 os.environ["SMARTCLIPBOARD_LEGACY_IMPL"] = old_impl
 
-        self.assertEqual(module.LEGACY_IMPL_ACTIVE, "payload", getattr(module, "LEGACY_IMPL_FALLBACK_REASON", None))
+        self.assertEqual(
+            module.LEGACY_IMPL_ACTIVE,
+            "payload",
+            getattr(module, "LEGACY_IMPL_FALLBACK_REASON", None),
+        )
         return module
 
     def test_payload_matches_compiled_source(self):
         src = pathlib.Path("smartclipboard_app/legacy_main_src.py")
         payload = pathlib.Path("smartclipboard_app/legacy_main_payload.marshal")
-        manifest_path = pathlib.Path("smartclipboard_app/legacy_main_payload.manifest.json")
+        manifest_path = pathlib.Path(
+            "smartclipboard_app/legacy_main_payload.manifest.json"
+        )
         self.assertTrue(src.exists(), "missing source file")
         self.assertTrue(payload.exists(), "missing payload file")
         self.assertTrue(manifest_path.exists(), "missing payload manifest")
@@ -72,7 +100,9 @@ class PayloadSyncTests(unittest.TestCase):
             c["name"]: {m["name"]: m["signature"] for m in c["methods"]}
             for c in source_inventory["classes"]
         }
-        source_functions = {f["name"]: f["signature"] for f in source_inventory["top_functions"]}
+        source_functions = {
+            f["name"]: f["signature"] for f in source_inventory["top_functions"]
+        }
         source_constants = set(source_inventory["constants"])
 
         module = self._reload_payload_module()
@@ -110,11 +140,17 @@ class PayloadSyncTests(unittest.TestCase):
 
         source_class_set = set(source_classes.keys())
         payload_class_set = set(payload_classes.keys())
-        self.assertTrue(source_class_set.issubset(payload_class_set), "payload missing source classes")
+        self.assertTrue(
+            source_class_set.issubset(payload_class_set),
+            "payload missing source classes",
+        )
 
         for class_name, source_methods in source_classes.items():
             payload_methods = payload_classes.get(class_name, {})
-            self.assertTrue(set(source_methods.keys()).issubset(set(payload_methods.keys())), f"payload missing methods in {class_name}")
+            self.assertTrue(
+                set(source_methods.keys()).issubset(set(payload_methods.keys())),
+                f"payload missing methods in {class_name}",
+            )
             for method_name, source_sig in source_methods.items():
                 self.assertEqual(
                     payload_methods[method_name],
@@ -122,11 +158,21 @@ class PayloadSyncTests(unittest.TestCase):
                     f"payload signature mismatch: {class_name}.{method_name}",
                 )
 
-        self.assertTrue(set(source_functions.keys()).issubset(set(payload_functions.keys())), "payload missing top-level functions")
+        self.assertTrue(
+            set(source_functions.keys()).issubset(set(payload_functions.keys())),
+            "payload missing top-level functions",
+        )
         for fn_name, source_sig in source_functions.items():
-            self.assertEqual(payload_functions[fn_name], source_sig, f"payload signature mismatch: {fn_name}")
+            self.assertEqual(
+                payload_functions[fn_name],
+                source_sig,
+                f"payload signature mismatch: {fn_name}",
+            )
 
-        self.assertTrue(source_constants.issubset(payload_constants), "payload missing source constants")
+        self.assertTrue(
+            source_constants.issubset(payload_constants),
+            "payload missing source constants",
+        )
 
     def test_payload_mode_snippet_signature_accepts_signal_args(self):
         module = self._reload_payload_module()
@@ -134,7 +180,10 @@ class PayloadSyncTests(unittest.TestCase):
         method = module.SnippetManagerDialog.use_snippet
         params = list(inspect.signature(method).parameters.values())
         has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
-        self.assertTrue(has_varargs, "payload SnippetManagerDialog.use_snippet must accept signal args")
+        self.assertTrue(
+            has_varargs,
+            "payload SnippetManagerDialog.use_snippet must accept signal args",
+        )
 
     def test_payload_fetch_title_uses_first_extracted_url(self):
         class FakeActionDB:
@@ -155,7 +204,9 @@ class PayloadSyncTests(unittest.TestCase):
             captured["action_name"] = action_name
 
         manager.fetch_url_title_async = fake_fetch
-        results = manager.process("prefix https://example.com/path?q=1 suffix", item_id=9)
+        results = manager.process(
+            "prefix https://example.com/path?q=1 suffix", item_id=9
+        )
 
         self.assertEqual(captured.get("url"), "https://example.com/path?q=1")
         self.assertEqual(captured.get("item_id"), 9)
@@ -190,4 +241,3 @@ class PayloadSyncTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-

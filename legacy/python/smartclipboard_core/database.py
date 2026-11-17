@@ -37,4 +37,3 @@ class ClipboardDB(
         self.add_count = 0  # v10.0: cleanup 최적화를 위한 카운터
         self.cleanup_count = 0  # VACUUM 실행 주기 카운터
         self.create_tables()
-

@@ -94,7 +94,9 @@ class ActionPaletteUiTests(unittest.TestCase):
         QApplication.processEvents()
         QApplication.sendEvent(
             dialog,
-            QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+            QKeyEvent(
+                QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier
+            ),
         )
         self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted)
         self.assertIsNotNone(dialog.selected_action)
@@ -105,14 +107,18 @@ class ActionPaletteUiTests(unittest.TestCase):
         QApplication.processEvents()
         QApplication.sendEvent(
             dialog,
-            QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier),
+            QKeyEvent(
+                QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier
+            ),
         )
         self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
         dialog.close()
 
     def test_preview_dialog_copy_sets_flag(self):
         context = build_context(raw_text='{"a":1}')
-        result = ActionResult(kind="text", value='{\n  "a": 1\n}', title="JSON 정리", preview=True)
+        result = ActionResult(
+            kind="text", value='{\n  "a": 1\n}', title="JSON 정리", preview=True
+        )
         preview = ActionPreviewDialog(None, result, context, themes={})
         preview._copy()
         self.assertTrue(preview.copied)
@@ -120,7 +126,9 @@ class ActionPaletteUiTests(unittest.TestCase):
 
     def test_apply_result_marks_internal_copy_and_writes_back(self):
         clipboard = _FakeClipboard()
-        db = SimpleNamespace(replace_text_item_or_merge=mock.Mock(return_value=1), conn=object())
+        db = SimpleNamespace(
+            replace_text_item_or_merge=mock.Mock(return_value=1), conn=object()
+        )
         window = SimpleNamespace(
             clipboard=clipboard,
             is_internal_copy=False,
@@ -130,8 +138,12 @@ class ActionPaletteUiTests(unittest.TestCase):
             load_data=mock.Mock(),
         )
         context = build_context(item_id=9, raw_text="  hi  ")
-        result = ActionResult(kind="text", value="hi", title="앞뒤 공백 제거", copy_to_clipboard=True)
-        with mock.patch("smartclipboard_app.features.action_palette.services.ToastNotification.show_toast"):
+        result = ActionResult(
+            kind="text", value="hi", title="앞뒤 공백 제거", copy_to_clipboard=True
+        )
+        with mock.patch(
+            "smartclipboard_app.features.action_palette.services.ToastNotification.show_toast"
+        ):
             apply_result(window, result, context)
         self.assertEqual(clipboard.text_value, "hi")
         self.assertTrue(window.is_internal_copy)
@@ -168,7 +180,9 @@ class ActionPaletteUiTests(unittest.TestCase):
                     triggered=SimpleNamespace(connect=lambda *_a: None),
                     setEnabled=lambda value: None,
                 )
-                action.setEnabled = lambda value: setattr(action, "enabled", bool(value))
+                action.setEnabled = lambda value: setattr(
+                    action, "enabled", bool(value)
+                )
                 self.actions.append(action)
                 return action
 
@@ -186,14 +200,19 @@ class ActionPaletteUiTests(unittest.TestCase):
             table=SimpleNamespace(
                 itemAt=lambda pos: object(),
                 row=lambda item: 0,
-                selectionModel=lambda: SimpleNamespace(selectedRows=lambda: [SimpleNamespace(row=lambda: 0)]),
+                selectionModel=lambda: SimpleNamespace(
+                    selectedRows=lambda: [SimpleNamespace(row=lambda: 0)]
+                ),
                 selectRow=lambda row: None,
                 clearSelection=lambda: None,
                 viewport=lambda: SimpleNamespace(mapToGlobal=lambda pos: pos),
             ),
             current_theme="dark",
             get_selected_id=lambda: 1,
-            db=SimpleNamespace(get_content=lambda pid: ("hello", None, "TEXT"), get_collections=lambda: []),
+            db=SimpleNamespace(
+                get_content=lambda pid: ("hello", None, "TEXT"),
+                get_collections=lambda: [],
+            ),
             copy_item=lambda: None,
             paste_selected=lambda: None,
             open_action_palette=lambda: None,
@@ -209,7 +228,19 @@ class ActionPaletteUiTests(unittest.TestCase):
             transform_text=lambda *_a: None,
         )
         with mock.patch("smartclipboard_app.features.history.menu.QMenu", _Menu):
-            show_context_menu_impl(window, object(), {"dark": {"surface": "#000", "text": "#fff", "border": "#111", "primary": "#00f"}}, mock.Mock())
+            show_context_menu_impl(
+                window,
+                object(),
+                {
+                    "dark": {
+                        "surface": "#000",
+                        "text": "#fff",
+                        "border": "#111",
+                        "primary": "#00f",
+                    }
+                },
+                mock.Mock(),
+            )
         self.assertIn("⚡ 작업 실행...", captured.get("actions", []))
 
     def test_alt_a_is_reserved_app_local_shortcut(self):
@@ -222,19 +253,27 @@ class ActionPaletteUiTests(unittest.TestCase):
             action_manager=None,
         )
         context = build_context(item_id=1, raw_text="http://127.0.0.1/admin")
-        with mock.patch("smartclipboard_app.features.action_palette.services.ToastNotification.show_toast") as toast:
-            with mock.patch("smartclipboard_app.features.action_palette.services.Worker") as worker_cls:
+        with mock.patch(
+            "smartclipboard_app.features.action_palette.services.ToastNotification.show_toast"
+        ) as toast:
+            with mock.patch(
+                "smartclipboard_app.features.action_palette.services.Worker"
+            ) as worker_cls:
                 start_fetch_title(window, context, "http://127.0.0.1/admin")
         worker_cls.assert_not_called()
         toast.assert_called()
         self.assertIn("사설", toast.call_args.args[1])
 
     def test_fetch_title_ignores_callback_after_shutdown(self):
-        db = SimpleNamespace(conn=None, get_content=mock.Mock(), update_url_title=mock.Mock())
+        db = SimpleNamespace(
+            conn=None, get_content=mock.Mock(), update_url_title=mock.Mock()
+        )
         window = SimpleNamespace(db=db, action_manager=None, isVisible=lambda: True)
         shutdown_palette_workers(window)
         context = build_context(item_id=1, raw_text="https://example.com")
-        with mock.patch("smartclipboard_app.features.action_palette.services.ToastNotification.show_toast") as toast:
+        with mock.patch(
+            "smartclipboard_app.features.action_palette.services.ToastNotification.show_toast"
+        ) as toast:
             from smartclipboard_app.features.action_palette import (
                 services as palette_services,
             )
@@ -253,7 +292,9 @@ class ActionPaletteUiTests(unittest.TestCase):
         from PyQt6.QtWidgets import QPushButton
 
         context = build_context(raw_text="https://example.com")
-        result = ActionResult(kind="qr", value="https://example.com", title="QR 코드", preview=True)
+        result = ActionResult(
+            kind="qr", value="https://example.com", title="QR 코드", preview=True
+        )
         preview = ActionPreviewDialog(None, result, context, themes={})
         texts = [btn.text() for btn in preview.findChildren(QPushButton)]
         self.assertIn("원문 복사", texts)

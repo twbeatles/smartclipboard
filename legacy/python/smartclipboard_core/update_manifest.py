@@ -156,7 +156,9 @@ def download_release_manifest(url: str) -> bytes:
         raise ValueError("Update manifest URL must be HTTPS")
     limit = int(Config.UPDATE_MANIFEST_MAX_BYTES)
     request = Request(str(url), headers={"User-Agent": "SmartClipboard-Updater"})
-    with urlopen(request, timeout=float(Config.UPDATE_REQUEST_TIMEOUT_SECONDS)) as response:
+    with urlopen(
+        request, timeout=float(Config.UPDATE_REQUEST_TIMEOUT_SECONDS)
+    ) as response:
         final_url = urlsplit(response.geturl())
         if final_url.scheme.lower() != "https" or not final_url.hostname:
             raise ValueError("Update manifest redirect must remain HTTPS")

@@ -46,7 +46,9 @@ class ToastNotification(QFrame):
     def __init__(self, parent, message, detail=None, duration=2000, toast_type="info"):
         super().__init__(parent)
         self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.Tool
+            | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.duration = _normalize_duration(duration)
@@ -89,7 +91,9 @@ class ToastNotification(QFrame):
 
         icon_label = QLabel(icon)
         icon_label.setObjectName("ToastIcon")
-        icon_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
+        icon_label.setAlignment(
+            Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter
+        )
         layout.addWidget(icon_label)
 
         title_text = str(message or "").strip()
@@ -157,7 +161,9 @@ class ToastNotification(QFrame):
         self.slide_out_animation.setStartValue(self.pos())
         if self.parent_window:
             parent_rect = self.parent_window.geometry()
-            self.slide_out_animation.setEndValue(QPoint(parent_rect.right() + 10, self.pos().y()))
+            self.slide_out_animation.setEndValue(
+                QPoint(parent_rect.right() + 10, self.pos().y())
+            )
         self.slide_out_animation.setEasingCurve(QEasingCurve.Type.InCubic)
         self.slide_out_animation.finished.connect(self._cleanup)
         self.slide_out_animation.start()
@@ -170,7 +176,9 @@ class ToastNotification(QFrame):
 
     @staticmethod
     def show_toast(parent, message, detail=None, duration=2000, toast_type="info"):
-        toast = ToastNotification(parent, message, detail=detail, duration=duration, toast_type=toast_type)
+        toast = ToastNotification(
+            parent, message, detail=detail, duration=duration, toast_type=toast_type
+        )
         toast.show()
         return toast
 

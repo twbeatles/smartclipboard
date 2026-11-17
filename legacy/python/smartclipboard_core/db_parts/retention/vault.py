@@ -27,7 +27,9 @@ class VaultRetentionMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("SELECT id, encrypted_content, label, created_at FROM secure_vault ORDER BY id DESC")
+                cursor.execute(
+                    "SELECT id, encrypted_content, label, created_at FROM secure_vault ORDER BY id DESC"
+                )
                 return cursor.fetchall()
             except sqlite3.Error as e:
                 logger.error(f"Vault Get Error: {e}")

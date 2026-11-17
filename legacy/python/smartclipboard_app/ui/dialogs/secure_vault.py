@@ -48,10 +48,16 @@ def _arm_parent_vault_clipboard(parent_window: object | None, plaintext: str) ->
     if parent_window is None:
         return
     setattr(parent_window, "_vault_clipboard_expected_text", plaintext)  # noqa: B010 - dynamic parent contract; direct assignment trips pyright on object type
-    setattr(parent_window, "_vault_clipboard_expires_at", time.monotonic() + (VAULT_CLIPBOARD_CLEAR_MS / 1000))  # noqa: B010 - dynamic parent contract; direct assignment trips pyright on object type
+    setattr(  # noqa: B010 - dynamic parent contract; direct assignment trips pyright on object type
+        parent_window,
+        "_vault_clipboard_expires_at",
+        time.monotonic() + (VAULT_CLIPBOARD_CLEAR_MS / 1000),
+    )
 
 
-def _disarm_parent_vault_clipboard(parent_window: object | None, expected_text: str | None = None) -> None:
+def _disarm_parent_vault_clipboard(
+    parent_window: object | None, expected_text: str | None = None
+) -> None:
     if parent_window is None:
         return
     armed_text = getattr(parent_window, "_vault_clipboard_expected_text", None)
@@ -100,7 +106,9 @@ class SecureVaultDialog(QDialog):
         pw_layout.addWidget(btn_unlock)
 
         self.btn_reset = QPushButton("Reset 보관함")
-        self.btn_reset.setToolTip("손상되었거나 더 이상 접근할 수 없는 보안 보관함을 초기화합니다.")
+        self.btn_reset.setToolTip(
+            "손상되었거나 더 이상 접근할 수 없는 보안 보관함을 초기화합니다."
+        )
         self.btn_reset.clicked.connect(self.reset_vault)
         self.btn_reset.setVisible(False)
         pw_layout.addWidget(self.btn_reset)
@@ -150,10 +158,15 @@ class SecureVaultDialog(QDialog):
         self.password_widget.setVisible(True)
         self.items_widget.setVisible(False)
         has_password = self.vault.has_master_password()
-        is_corrupted = hasattr(self.vault, "is_configuration_corrupted") and self.vault.is_configuration_corrupted()
+        is_corrupted = (
+            hasattr(self.vault, "is_configuration_corrupted")
+            and self.vault.is_configuration_corrupted()
+        )
         self.btn_reset.setVisible(has_password or is_corrupted)
         if is_corrupted:
-            self.status_label.setText("⚠️ 보안 보관함 설정이 손상되었습니다. Reset 후 다시 설정해주세요.")
+            self.status_label.setText(
+                "⚠️ 보안 보관함 설정이 손상되었습니다. Reset 후 다시 설정해주세요."
+            )
         elif not has_password:
             self.status_label.setText("🔐 마스터 비밀번호를 설정해주세요 (최초 설정)")
 
@@ -163,8 +176,15 @@ class SecureVaultDialog(QDialog):
             QMessageBox.warning(self, "경고", "비밀번호를 입력하세요.")
             return
 
-        if hasattr(self.vault, "is_configuration_corrupted") and self.vault.is_configuration_corrupted():
-            QMessageBox.warning(self, "복구 필요", "보안 보관함 설정이 손상되었습니다. Reset 후 다시 설정해주세요.")
+        if (
+            hasattr(self.vault, "is_configuration_corrupted")
+            and self.vault.is_configuration_corrupted()
+        ):
+            QMessageBox.warning(
+                self,
+                "복구 필요",
+                "보안 보관함 설정이 손상되었습니다. Reset 후 다시 설정해주세요.",
+            )
             return
 
         if not self.vault.has_master_password():
@@ -173,10 +193,16 @@ class SecureVaultDialog(QDialog):
                 QMessageBox.warning(self, "비밀번호 강도 부족", error_msg)
                 return
             if self.vault.set_master_password(password):
-                QMessageBox.information(self, "설정 완료", "마스터 비밀번호가 설정되었습니다.")
+                QMessageBox.information(
+                    self, "설정 완료", "마스터 비밀번호가 설정되었습니다."
+                )
                 self.load_items()
             else:
-                QMessageBox.critical(self, "오류", "암호화 라이브러리가 없습니다.\npip install cryptography")
+                QMessageBox.critical(
+                    self,
+                    "오류",
+                    "암호화 라이브러리가 없습니다.\npip install cryptography",
+                )
         else:
             if self.vault.unlock(password):
                 self.load_items()
@@ -202,7 +228,11 @@ class SecureVaultDialog(QDialog):
         self.password_input.clear()
         self.table.setRowCount(0)
         self.show_lock_ui()
-        QMessageBox.information(self, "초기화 완료", "보안 보관함이 초기화되었습니다. 새 마스터 비밀번호를 설정해주세요.")
+        QMessageBox.information(
+            self,
+            "초기화 완료",
+            "보안 보관함이 초기화되었습니다. 새 마스터 비밀번호를 설정해주세요.",
+        )
 
     def lock_vault(self):
         self.vault.lock()
@@ -221,7 +251,9 @@ class SecureVaultDialog(QDialog):
             label_item = QTableWidgetItem(label or "[레이블 없음]")
             label_item.setData(Qt.ItemDataRole.UserRole, vid)
             self.table.setItem(row_idx, 0, label_item)
-            self.table.setItem(row_idx, 1, QTableWidgetItem(created_at[:10] if created_at else ""))
+            self.table.setItem(
+                row_idx, 1, QTableWidgetItem(created_at[:10] if created_at else "")
+            )
 
             btn_widget = QWidget()
             btn_layout = QHBoxLayout(btn_widget)
@@ -252,7 +284,12 @@ class SecureVaultDialog(QDialog):
                 QMessageBox.warning(self, "오류", "암호화에 실패했습니다.")
 
     def copy_item(self, vid, encrypted_data=None):
-        for item_id, current_encrypted, _label, _created_at in self.db.get_vault_items():
+        for (
+            item_id,
+            current_encrypted,
+            _label,
+            _created_at,
+        ) in self.db.get_vault_items():
             if item_id == vid:
                 encrypted_data = current_encrypted
                 break
@@ -271,14 +308,21 @@ class SecureVaultDialog(QDialog):
             if parent is not None:
                 status_bar = parent.statusBar()
                 if status_bar is not None:
-                    status_bar.showMessage("✅ 복호화된 내용이 클립보드에 복사되었습니다.", 3000)
+                    status_bar.showMessage(
+                        "✅ 복호화된 내용이 클립보드에 복사되었습니다.", 3000
+                    )
             _arm_parent_vault_clipboard(self.parent_window, decrypted)
             self._schedule_clipboard_clear(decrypted)
         else:
-            QMessageBox.warning(self, "오류", "복호화에 실패했습니다. 보관함을 다시 열어주세요.")
+            QMessageBox.warning(
+                self, "오류", "복호화에 실패했습니다. 보관함을 다시 열어주세요."
+            )
 
     def _schedule_clipboard_clear(self, text):
-        QTimer.singleShot(VAULT_CLIPBOARD_CLEAR_MS, lambda expected=text: self._clear_clipboard_if_unchanged(expected))
+        QTimer.singleShot(
+            VAULT_CLIPBOARD_CLEAR_MS,
+            lambda expected=text: self._clear_clipboard_if_unchanged(expected),
+        )
 
     def _clear_clipboard_if_unchanged(self, expected_text):
         clipboard = QApplication.clipboard()

@@ -28,9 +28,14 @@ class SearchSchemaMixin(DBRuntimeMixin):
         rows = cursor.fetchall()
         groups: dict[str, list[int]] = {}
         for collection_id, name in rows:
-            normalized = self._normalize_unique_name(name) or f"Collection {collection_id}"
+            normalized = (
+                self._normalize_unique_name(name) or f"Collection {collection_id}"
+            )
             if normalized != name:
-                cursor.execute("UPDATE collections SET name = ? WHERE id = ?", (normalized, collection_id))
+                cursor.execute(
+                    "UPDATE collections SET name = ? WHERE id = ?",
+                    (normalized, collection_id),
+                )
             groups.setdefault(normalized, []).append(int(collection_id))
 
         for collection_ids in groups.values():
@@ -47,7 +52,9 @@ class SearchSchemaMixin(DBRuntimeMixin):
                 f"UPDATE deleted_history SET collection_id = ? WHERE collection_id IN ({placeholders})",
                 [keep_id, *duplicate_ids],
             )
-            cursor.execute(f"DELETE FROM collections WHERE id IN ({placeholders})", duplicate_ids)
+            cursor.execute(
+                f"DELETE FROM collections WHERE id IN ({placeholders})", duplicate_ids
+            )
 
     @staticmethod
     def _dedupe_snippet_shortcuts_for_unique_index(cursor) -> None:
@@ -64,7 +71,9 @@ class SearchSchemaMixin(DBRuntimeMixin):
         for _shortcut, raw_ids in duplicate_groups:
             snippet_ids = [int(value) for value in str(raw_ids).split(",") if value]
             for duplicate_id in snippet_ids[1:]:
-                cursor.execute("UPDATE snippets SET shortcut = '' WHERE id = ?", (duplicate_id,))
+                cursor.execute(
+                    "UPDATE snippets SET shortcut = '' WHERE id = ?", (duplicate_id,)
+                )
 
     def create_tables(self):
         try:
@@ -205,7 +214,9 @@ class SearchSchemaMixin(DBRuntimeMixin):
             try:
                 self._dedupe_collections_for_unique_index(cursor)
                 self._dedupe_snippet_shortcuts_for_unique_index(cursor)
-                cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_collections_name_unique ON collections(name)")
+                cursor.execute(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_collections_name_unique ON collections(name)"
+                )
                 cursor.execute(
                     "CREATE UNIQUE INDEX IF NOT EXISTS idx_snippets_shortcut_unique "
                     "ON snippets(shortcut) WHERE shortcut IS NOT NULL AND shortcut != ''"
@@ -214,11 +225,21 @@ class SearchSchemaMixin(DBRuntimeMixin):
                 logger.debug(f"Unique index creation skipped: {e}")
 
             try:
-                cursor.execute("CREATE INDEX IF NOT EXISTS idx_history_pinned ON history(pinned)")
-                cursor.execute("CREATE INDEX IF NOT EXISTS idx_history_type ON history(type)")
-                cursor.execute("CREATE INDEX IF NOT EXISTS idx_history_timestamp ON history(timestamp)")
-                cursor.execute("CREATE INDEX IF NOT EXISTS idx_history_bookmark ON history(bookmark)")
-                cursor.execute("CREATE INDEX IF NOT EXISTS idx_history_file_signature ON history(file_signature)")
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_history_pinned ON history(pinned)"
+                )
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_history_type ON history(type)"
+                )
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_history_timestamp ON history(timestamp)"
+                )
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_history_bookmark ON history(bookmark)"
+                )
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_history_file_signature ON history(file_signature)"
+                )
             except sqlite3.OperationalError as e:
                 logger.debug(f"Index creation skipped: {e}")
 

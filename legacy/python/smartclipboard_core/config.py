@@ -23,9 +23,7 @@ class Config:
         "SMARTCLIPBOARD_UPDATE_PUBLIC_KEY_B64",
         UPDATE_PUBLIC_KEY_B64_DEFAULT,
     )
-    UPDATE_RELEASES_URL = (
-        "https://github.com/twbeatles/smartclipboard/releases/latest"
-    )
+    UPDATE_RELEASES_URL = "https://github.com/twbeatles/smartclipboard/releases/latest"
     UPDATE_MANIFEST_MAX_BYTES = 256 * 1024
     UPDATE_ARTIFACT_MAX_BYTES = 500 * 1024 * 1024
     UPDATE_REQUEST_TIMEOUT_SECONDS = 20.0

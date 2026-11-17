@@ -11,7 +11,9 @@ from .reports import append_warning
 
 def export_markdown_document(fh, items, type_icons, report: dict):
     fh.write("# SmartClipboard Pro 히스토리\n\n")
-    fh.write(f"내보낸 날짜: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n")
+    fh.write(
+        f"내보낸 날짜: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+    )
     fh.write("---\n\n")
 
     for item in items:

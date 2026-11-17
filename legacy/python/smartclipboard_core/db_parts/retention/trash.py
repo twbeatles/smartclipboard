@@ -35,14 +35,18 @@ class TrashRetentionMixin(DBRuntimeMixin):
                 collection_id = int(candidate)
             except (TypeError, ValueError):
                 continue
-            if hasattr(self, "_collection_exists") and not self._collection_exists(cursor, collection_id):
+            if hasattr(self, "_collection_exists") and not self._collection_exists(
+                cursor, collection_id
+            ):
                 continue
             return collection_id
         return None
 
     def _next_pin_order_locked(self, cursor, exclude_item_id: int | None = None) -> int:
         if exclude_item_id is None:
-            cursor.execute("SELECT COALESCE(MAX(pin_order), -1) + 1 FROM history WHERE pinned = 1")
+            cursor.execute(
+                "SELECT COALESCE(MAX(pin_order), -1) + 1 FROM history WHERE pinned = 1"
+            )
         else:
             cursor.execute(
                 "SELECT COALESCE(MAX(pin_order), -1) + 1 FROM history WHERE pinned = 1 AND id != ?",
@@ -83,7 +87,9 @@ class TrashRetentionMixin(DBRuntimeMixin):
 
         return None
 
-    def _build_merged_restore_metadata_locked(self, cursor, item_id: int, active_row, deleted_row) -> dict[str, int | str | None]:
+    def _build_merged_restore_metadata_locked(
+        self, cursor, item_id: int, active_row, deleted_row
+    ) -> dict[str, int | str | None]:
         (
             active_tags,
             active_note,
@@ -107,31 +113,45 @@ class TrashRetentionMixin(DBRuntimeMixin):
         if active_pinned:
             merged_pin_order = int(active_pin_order or 0)
         elif deleted_pinned:
-            merged_pin_order = self._next_pin_order_locked(cursor, exclude_item_id=item_id)
+            merged_pin_order = self._next_pin_order_locked(
+                cursor, exclude_item_id=item_id
+            )
         else:
             merged_pin_order = 0
 
         active_note_text = str(active_note or "")
         return {
             "tags": self._merge_tag_strings(active_tags, deleted_tags),
-            "note": active_note_text if active_note_text.strip() else str(deleted_note or ""),
+            "note": active_note_text
+            if active_note_text.strip()
+            else str(deleted_note or ""),
             "bookmark": 1 if int(active_bookmark or 0) or deleted_bookmark else 0,
-            "collection_id": self._resolve_restore_collection_id_locked(cursor, active_collection_id, deleted_collection_id),
+            "collection_id": self._resolve_restore_collection_id_locked(
+                cursor, active_collection_id, deleted_collection_id
+            ),
             "pinned": merged_pinned,
             "pin_order": merged_pin_order,
             "use_count": int(active_use_count or 0) + deleted_use_count,
-            "url_title": str(active_url_title or "") if str(active_url_title or "").strip() else deleted_url_title,
+            "url_title": str(active_url_title or "")
+            if str(active_url_title or "").strip()
+            else deleted_url_title,
         }
 
-    def _build_insert_restore_metadata_locked(self, cursor, item_id: int, deleted_row) -> dict[str, int | str | None]:
+    def _build_insert_restore_metadata_locked(
+        self, cursor, item_id: int, deleted_row
+    ) -> dict[str, int | str | None]:
         deleted_pinned = int(deleted_row[8] or 0)
         return {
             "tags": str(deleted_row[4] or ""),
             "note": str(deleted_row[5] or ""),
             "bookmark": int(deleted_row[6] or 0),
-            "collection_id": self._resolve_restore_collection_id_locked(cursor, deleted_row[7]),
+            "collection_id": self._resolve_restore_collection_id_locked(
+                cursor, deleted_row[7]
+            ),
             "pinned": deleted_pinned,
-            "pin_order": self._next_pin_order_locked(cursor, exclude_item_id=item_id) if deleted_pinned else 0,
+            "pin_order": self._next_pin_order_locked(cursor, exclude_item_id=item_id)
+            if deleted_pinned
+            else 0,
             "use_count": int(deleted_row[10] or 0),
             "url_title": str(deleted_row[11] or ""),
         }
@@ -148,7 +168,9 @@ class TrashRetentionMixin(DBRuntimeMixin):
                 item = cursor.fetchone()
                 if item:
                     deleted_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    expires_at = (datetime.datetime.now() + datetime.timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
+                    expires_at = (
+                        datetime.datetime.now() + datetime.timedelta(days=7)
+                    ).strftime("%Y-%m-%d %H:%M:%S")
                     cursor.execute(
                         "INSERT INTO deleted_history "
                         "(original_id, content, image_data, type, original_timestamp, tags, note, bookmark, collection_id, pinned, pin_order, use_count, url_title, deleted_at, expires_at) "
@@ -190,20 +212,32 @@ class TrashRetentionMixin(DBRuntimeMixin):
                 )
                 item = cursor.fetchone()
                 if item:
-                    existing_row = self._find_restore_merge_target_locked(cursor, item[0], item[2])
+                    existing_row = self._find_restore_merge_target_locked(
+                        cursor, item[0], item[2]
+                    )
                     if existing_row:
                         item_id = int(existing_row[0])
-                        metadata = self._build_merged_restore_metadata_locked(cursor, item_id, existing_row[1:], item)
+                        metadata = self._build_merged_restore_metadata_locked(
+                            cursor, item_id, existing_row[1:], item
+                        )
                     else:
-                        timestamp = item[3] or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                        item_id, _updated_existing = self._add_item_locked(cursor, item[0], item[1], item[2], timestamp=timestamp)
+                        timestamp = item[3] or datetime.datetime.now().strftime(
+                            "%Y-%m-%d %H:%M:%S"
+                        )
+                        item_id, _updated_existing = self._add_item_locked(
+                            cursor, item[0], item[1], item[2], timestamp=timestamp
+                        )
                         if not item_id:
                             raise sqlite3.Error("Failed to restore history row")
                         item_id = int(item_id)
-                        metadata = self._build_insert_restore_metadata_locked(cursor, item_id, item)
+                        metadata = self._build_insert_restore_metadata_locked(
+                            cursor, item_id, item
+                        )
 
                     self._set_item_metadata_locked(cursor, item_id, **metadata)
-                    cursor.execute("DELETE FROM deleted_history WHERE id = ?", (deleted_id,))
+                    cursor.execute(
+                        "DELETE FROM deleted_history WHERE id = ?", (deleted_id,)
+                    )
                     self.conn.commit()
                     return True
             except sqlite3.Error as e:
@@ -215,7 +249,9 @@ class TrashRetentionMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("SELECT id, content, type, deleted_at, expires_at FROM deleted_history ORDER BY deleted_at DESC")
+                cursor.execute(
+                    "SELECT id, content, type, deleted_at, expires_at FROM deleted_history ORDER BY deleted_at DESC"
+                )
                 return cursor.fetchall()
             except sqlite3.Error as e:
                 logger.error(f"Get Deleted Items Error: {e}")
@@ -236,7 +272,9 @@ class TrashRetentionMixin(DBRuntimeMixin):
             try:
                 cursor = self.conn.cursor()
                 now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                cursor.execute("DELETE FROM deleted_history WHERE expires_at < ?", (now,))
+                cursor.execute(
+                    "DELETE FROM deleted_history WHERE expires_at < ?", (now,)
+                )
                 self.conn.commit()
             except sqlite3.Error as e:
                 logger.error(f"Cleanup Expired Trash Error: {e}")

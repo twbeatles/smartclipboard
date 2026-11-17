@@ -99,7 +99,9 @@ class ClipboardActionManager(QObject):
                 if action_type == "fetch_title":
                     pending_fetch_actions.append(name)
                 else:
-                    result = self.execute_action(action_type, current_text, params, item_id)
+                    result = self.execute_action(
+                        action_type, current_text, params, item_id
+                    )
                     if result:
                         results.append((name, result))
                         replacement_text = replacement_text_from_result(result)
@@ -113,7 +115,15 @@ class ClipboardActionManager(QObject):
         for name in pending_fetch_actions:
             url = extract_first_url(current_text)
             if not url:
-                results.append((name, {"type": "notify", "message": "URL을 찾지 못해 제목 가져오기를 건너뛰었습니다."}))
+                results.append(
+                    (
+                        name,
+                        {
+                            "type": "notify",
+                            "message": "URL을 찾지 못해 제목 가져오기를 건너뛰었습니다.",
+                        },
+                    )
+                )
                 continue
             self.fetch_url_title_async(url, item_id, name)
         return results
@@ -135,7 +145,13 @@ class ClipboardActionManager(QObject):
         if self._is_shutting_down:
             return
         if not HAS_WEB:
-            self.action_completed.emit(action_name, {"type": "notify", "message": "웹 요청 라이브러리가 없어 URL 제목을 가져올 수 없습니다."})
+            self.action_completed.emit(
+                action_name,
+                {
+                    "type": "notify",
+                    "message": "웹 요청 라이브러리가 없어 URL 제목을 가져올 수 없습니다.",
+                },
+            )
             return
         is_safe, reason = validate_title_fetch_url(url)
         if not is_safe:
@@ -157,11 +173,21 @@ class ClipboardActionManager(QObject):
         if cached_title:
             if item_id:
                 if self._update_title_for_current_item(item_id, url, cached_title):
-                    self.action_completed.emit(action_name, {"type": "title", "title": cached_title})
+                    self.action_completed.emit(
+                        action_name, {"type": "title", "title": cached_title}
+                    )
                 else:
-                    self.action_completed.emit(action_name, {"type": "notify", "message": "URL 제목을 저장하지 못했습니다."})
+                    self.action_completed.emit(
+                        action_name,
+                        {
+                            "type": "notify",
+                            "message": "URL 제목을 저장하지 못했습니다.",
+                        },
+                    )
             else:
-                self.action_completed.emit(action_name, {"type": "title", "title": cached_title})
+                self.action_completed.emit(
+                    action_name, {"type": "title", "title": cached_title}
+                )
             return
 
         pending_item_ids = self._pending_by_url.setdefault(url, set())
@@ -172,10 +198,14 @@ class ClipboardActionManager(QObject):
 
         self._pending_action_name_by_url[url] = action_name
         worker = Worker(fetch_title_logic, url)
-        worker.signals.result.connect(lambda res, request_url=url: self._handle_title_result(res, request_url))
+        worker.signals.result.connect(
+            lambda res, request_url=url: self._handle_title_result(res, request_url)
+        )
         self.threadpool.start(worker)
 
-    def _update_title_for_current_item(self, item_id: int, request_url: str, title: str) -> bool:
+    def _update_title_for_current_item(
+        self, item_id: int, request_url: str, title: str
+    ) -> bool:
         if not item_id or not title:
             return False
         data = self.db.get_content(item_id)
@@ -201,17 +231,34 @@ class ClipboardActionManager(QObject):
             updated_any = False
             if pending_item_ids:
                 for pending_item_id in pending_item_ids:
-                    if isinstance(pending_item_id, int) and self._update_title_for_current_item(pending_item_id, url, title):
+                    if isinstance(
+                        pending_item_id, int
+                    ) and self._update_title_for_current_item(
+                        pending_item_id, url, title
+                    ):
                         updated_any = True
                 if updated_any:
-                    self.action_completed.emit(action_name, {"type": "title", "title": title})
+                    self.action_completed.emit(
+                        action_name, {"type": "title", "title": title}
+                    )
                 else:
-                    self.action_completed.emit(action_name, {"type": "notify", "message": "URL 제목을 저장하지 못했습니다."})
+                    self.action_completed.emit(
+                        action_name,
+                        {
+                            "type": "notify",
+                            "message": "URL 제목을 저장하지 못했습니다.",
+                        },
+                    )
             else:
-                self.action_completed.emit(action_name, {"type": "title", "title": title})
+                self.action_completed.emit(
+                    action_name, {"type": "title", "title": title}
+                )
             return
 
-        self.action_completed.emit(action_name, {"type": "notify", "message": "URL 제목을 가져오지 못했습니다."})
+        self.action_completed.emit(
+            action_name,
+            {"type": "notify", "message": "URL 제목을 가져오지 못했습니다."},
+        )
 
     def _db_is_available(self) -> bool:
         if self.db is None:

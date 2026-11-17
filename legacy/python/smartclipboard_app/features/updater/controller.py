@@ -43,7 +43,9 @@ class _UpdateWorkerSignals(QObject):
     manifest_ready = pyqtSignal(object, bool)  # manifest, interactive
     not_available = pyqtSignal(bool)  # interactive
     check_failed = pyqtSignal(str, bool)  # error, interactive
-    download_ready = pyqtSignal(object, object, bool)  # manifest, staged_path, interactive
+    download_ready = pyqtSignal(
+        object, object, bool
+    )  # manifest, staged_path, interactive
     download_failed = pyqtSignal(str, bool)  # error, interactive
 
 
@@ -100,8 +102,12 @@ class UpdaterController(QObject):
         dialog = QMessageBox(self._get_dialog_parent())
         dialog.setWindowTitle("업데이트 결과")
         dialog.setIcon(QMessageBox.Icon.Warning)
-        dialog.setText(f"{message}\n\n최신 버전은 GitHub 릴리스 페이지에서 직접 다운로드할 수 있습니다.")
-        release_button = dialog.addButton("릴리스 페이지 열기", QMessageBox.ButtonRole.ActionRole)
+        dialog.setText(
+            f"{message}\n\n최신 버전은 GitHub 릴리스 페이지에서 직접 다운로드할 수 있습니다."
+        )
+        release_button = dialog.addButton(
+            "릴리스 페이지 열기", QMessageBox.ButtonRole.ActionRole
+        )
         dialog.addButton("닫기", QMessageBox.ButtonRole.RejectRole)
         dialog.exec()
         if dialog.clickedButton() is release_button:
@@ -149,7 +155,9 @@ class UpdaterController(QObject):
             except Exception as exc:
                 self._signals.check_failed.emit(str(exc), interactive)
 
-        thread = threading.Thread(target=worker_target, daemon=True, name="UpdateCheckThread")
+        thread = threading.Thread(
+            target=worker_target, daemon=True, name="UpdateCheckThread"
+        )
         thread.start()
 
     @pyqtSlot(object, bool)
@@ -170,7 +178,9 @@ class UpdaterController(QObject):
                     f"최신 버전: v{manifest.version}\n\n"
                     "(개발 환경에서는 자동 설치가 비활성화됩니다)"
                 )
-                release_button = dialog.addButton("릴리스 페이지 열기", QMessageBox.ButtonRole.ActionRole)
+                release_button = dialog.addButton(
+                    "릴리스 페이지 열기", QMessageBox.ButtonRole.ActionRole
+                )
                 dialog.addButton("닫기", QMessageBox.ButtonRole.RejectRole)
                 dialog.exec()
                 if dialog.clickedButton() is release_button:
@@ -189,8 +199,12 @@ class UpdaterController(QObject):
             f"현재 버전: v{Config.VERSION}\n"
             f"최신 버전: v{manifest.version}"
         )
-        update_button = dialog.addButton("업데이트 다운로드", QMessageBox.ButtonRole.AcceptRole)
-        release_button = dialog.addButton("릴리스 페이지 보기", QMessageBox.ButtonRole.ActionRole)
+        update_button = dialog.addButton(
+            "업데이트 다운로드", QMessageBox.ButtonRole.AcceptRole
+        )
+        release_button = dialog.addButton(
+            "릴리스 페이지 보기", QMessageBox.ButtonRole.ActionRole
+        )
         dialog.addButton("나중에", QMessageBox.ButtonRole.RejectRole)
         dialog.exec()
 
@@ -207,11 +221,15 @@ class UpdaterController(QObject):
         if self.window and hasattr(self.window, "statusBar"):
             status_bar = getattr(self.window, "statusBar")()  # noqa: B009 - window is Any duck-typed; direct access breaks statusBar-less windows
             if status_bar:
-                status_bar.showMessage(f"📥 업데이트 v{manifest.version} 다운로드 중...", 5000)
+                status_bar.showMessage(
+                    f"📥 업데이트 v{manifest.version} 다운로드 중...", 5000
+                )
 
         def download_worker() -> None:
             try:
-                staging_root = resolve_update_staging_root(install_dir=self._get_install_dir())
+                staging_root = resolve_update_staging_root(
+                    install_dir=self._get_install_dir()
+                )
                 staged = prepare_staged_update(
                     manifest,
                     chunks=stream_update_artifact(manifest),
@@ -224,14 +242,20 @@ class UpdaterController(QObject):
             except Exception as exc:
                 self._signals.download_failed.emit(str(exc), interactive)
 
-        thread = threading.Thread(target=download_worker, daemon=True, name="UpdateDownloadThread")
+        thread = threading.Thread(
+            target=download_worker, daemon=True, name="UpdateDownloadThread"
+        )
         thread.start()
 
     @pyqtSlot(object, object, bool)
-    def _on_download_ready(self, manifest: ReleaseManifest, staged_path: Path, interactive: bool) -> None:
+    def _on_download_ready(
+        self, manifest: ReleaseManifest, staged_path: Path, interactive: bool
+    ) -> None:
         self._is_downloading = False
         target = Path(sys.executable).resolve()
-        backup = target.with_name(f"{target.name}.v{Config.VERSION}.{uuid4().hex[:8]}.bak")
+        backup = target.with_name(
+            f"{target.name}.v{Config.VERSION}.{uuid4().hex[:8]}.bak"
+        )
         staging_root = resolve_update_staging_root(install_dir=self._get_install_dir())
         result_file = update_result_path(staging_root)
 
@@ -310,7 +334,9 @@ class UpdaterController(QObject):
             f"오류: {error}\n\n"
             "최신 버전은 GitHub 릴리스 페이지에서 직접 확인할 수 있습니다."
         )
-        release_button = dialog.addButton("릴리스 페이지 열기", QMessageBox.ButtonRole.ActionRole)
+        release_button = dialog.addButton(
+            "릴리스 페이지 열기", QMessageBox.ButtonRole.ActionRole
+        )
         dialog.addButton("닫기", QMessageBox.ButtonRole.RejectRole)
         dialog.exec()
         if dialog.clickedButton() is release_button:

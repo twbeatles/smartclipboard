@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 
 
-def _replace_result(text: str, *, original: str | None = None, legacy_type: str = "replace_text"):
+def _replace_result(
+    text: str, *, original: str | None = None, legacy_type: str = "replace_text"
+):
     payload = {"type": "replace_text", "text": text}
     if original is not None:
         payload["original"] = original
@@ -65,4 +67,9 @@ def transform_text(text: str, mode: str):
     return None
 
 
-__all__ = ["format_phone", "format_email", "replacement_text_from_result", "transform_text"]
+__all__ = [
+    "format_phone",
+    "format_email",
+    "replacement_text_from_result",
+    "transform_text",
+]

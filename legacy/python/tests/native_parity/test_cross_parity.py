@@ -65,13 +65,17 @@ def test_vault_golden_vectors_python_decrypt():
         salt=salt,
         iterations=vectors["kdf_params"]["iterations"],
     )
-    derived_key = base64.urlsafe_b64encode(kdf.derive(master_password.encode("utf-8"))).decode("ascii")
+    derived_key = base64.urlsafe_b64encode(
+        kdf.derive(master_password.encode("utf-8"))
+    ).decode("ascii")
     assert derived_key == vectors["derived_key_b64"]
 
     fernet = Fernet(derived_key.encode("ascii"))
 
     # Test verification token
-    decrypted_token = fernet.decrypt(vectors["verification_token"].encode("ascii")).decode("utf-8")
+    decrypted_token = fernet.decrypt(
+        vectors["verification_token"].encode("ascii")
+    ).decode("utf-8")
     assert decrypted_token == vectors["verification_plaintext"]
 
     # Test samples

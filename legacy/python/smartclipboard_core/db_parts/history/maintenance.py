@@ -16,15 +16,15 @@ class HistoryMaintenanceMixin(DBRuntimeMixin):
                 cursor = self.conn.cursor()
                 stats = {}
                 cursor.execute("SELECT COUNT(*) FROM history")
-                stats['total'] = cursor.fetchone()[0]
+                stats["total"] = cursor.fetchone()[0]
                 cursor.execute("SELECT COUNT(*) FROM history WHERE pinned = 1")
-                stats['pinned'] = cursor.fetchone()[0]
+                stats["pinned"] = cursor.fetchone()[0]
                 cursor.execute("SELECT type, COUNT(*) FROM history GROUP BY type")
-                stats['by_type'] = dict(cursor.fetchall())
+                stats["by_type"] = dict(cursor.fetchall())
                 return stats
             except sqlite3.Error as e:
                 logger.error(f"DB Stats Error: {e}")
-                return {'total': 0, 'pinned': 0, 'by_type': {}}
+                return {"total": 0, "pinned": 0, "by_type": {}}
 
     def _get_max_history(self, fallback: int = DEFAULT_MAX_HISTORY) -> int:
         """Resolve max_history setting with safe bounds."""
@@ -47,7 +47,9 @@ class HistoryMaintenanceMixin(DBRuntimeMixin):
 
                 # v10.5: 이미지 항목 별도 제한 (최대 20개)
                 max_image_history = 20
-                cursor.execute("SELECT COUNT(*) FROM history WHERE type='IMAGE' AND pinned=0")
+                cursor.execute(
+                    "SELECT COUNT(*) FROM history WHERE type='IMAGE' AND pinned=0"
+                )
                 img_count = cursor.fetchone()[0]
                 if img_count > max_image_history:
                     diff = img_count - max_image_history
@@ -68,7 +70,9 @@ class HistoryMaintenanceMixin(DBRuntimeMixin):
                     logger.info(f"오래된 이미지 {diff}개 정리됨")
 
                 # 전체 히스토리 제한 (설정값 반영)
-                effective_max_history = self._get_max_history() if max_history is None else max_history
+                effective_max_history = (
+                    self._get_max_history() if max_history is None else max_history
+                )
                 cursor.execute("SELECT COUNT(*) FROM history WHERE pinned = 0")
                 result = cursor.fetchone()
                 if not result:
@@ -118,10 +122,15 @@ class HistoryMaintenanceMixin(DBRuntimeMixin):
 
                 if target_path:
                     backup_file = target_path
-                    os.makedirs(os.path.dirname(os.path.abspath(backup_file)) or ".", exist_ok=True)
+                    os.makedirs(
+                        os.path.dirname(os.path.abspath(backup_file)) or ".",
+                        exist_ok=True,
+                    )
                 else:
                     today = datetime.datetime.now().strftime("%Y%m%d")
-                    backup_file = os.path.join(backup_dir, f"clipboard_history_{today}.db")
+                    backup_file = os.path.join(
+                        backup_dir, f"clipboard_history_{today}.db"
+                    )
                     if os.path.exists(backup_file) and not force:
                         return True
 
@@ -136,7 +145,11 @@ class HistoryMaintenanceMixin(DBRuntimeMixin):
                 # 자동 백업만 7일 유지
                 if not target_path:
                     backups = sorted(
-                        [f for f in os.listdir(backup_dir) if f.startswith("clipboard_history_") and f.endswith(".db")]
+                        [
+                            f
+                            for f in os.listdir(backup_dir)
+                            if f.startswith("clipboard_history_") and f.endswith(".db")
+                        ]
                     )
                     if len(backups) > 7:
                         for old_backup in backups[:-7]:
@@ -144,7 +157,9 @@ class HistoryMaintenanceMixin(DBRuntimeMixin):
                                 os.remove(os.path.join(backup_dir, old_backup))
                                 logger.info(f"Old backup deleted: {old_backup}")
                             except OSError as cleanup_err:
-                                logger.warning(f"Failed to delete old backup: {cleanup_err}")
+                                logger.warning(
+                                    f"Failed to delete old backup: {cleanup_err}"
+                                )
                 return True
             except Exception as e:
                 logger.error(f"Backup Error: {e}")
@@ -156,7 +171,9 @@ class HistoryMaintenanceMixin(DBRuntimeMixin):
             try:
                 cursor = self.conn.cursor()
                 timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                expires_at = (datetime.datetime.now() + datetime.timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M:%S")
+                expires_at = (
+                    datetime.datetime.now() + datetime.timedelta(minutes=minutes)
+                ).strftime("%Y-%m-%d %H:%M:%S")
                 cursor.execute(
                     "INSERT INTO history (content, image_data, type, timestamp, expires_at, file_path, file_signature) "
                     "VALUES (?, ?, ?, ?, ?, '', '')",
@@ -174,7 +191,10 @@ class HistoryMaintenanceMixin(DBRuntimeMixin):
             try:
                 cursor = self.conn.cursor()
                 now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                cursor.execute("DELETE FROM history WHERE expires_at IS NOT NULL AND expires_at < ?", (now,))
+                cursor.execute(
+                    "DELETE FROM history WHERE expires_at IS NOT NULL AND expires_at < ?",
+                    (now,),
+                )
                 deleted = cursor.rowcount
                 self.conn.commit()
                 if deleted > 0:

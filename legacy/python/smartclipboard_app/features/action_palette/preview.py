@@ -20,7 +20,13 @@ from .qr import render_qr_pixmap
 
 
 class ActionPreviewDialog(QDialog):
-    def __init__(self, parent, result: ActionResult, context: ActionContext, themes: Mapping | None = None):
+    def __init__(
+        self,
+        parent,
+        result: ActionResult,
+        context: ActionContext,
+        themes: Mapping | None = None,
+    ):
         super().__init__(parent)
         self.action_result = result
         self.context = context
@@ -75,7 +81,9 @@ class ActionPreviewDialog(QDialog):
             if pixmap is not None:
                 image.setPixmap(pixmap)
             else:
-                image.setText("QR 코드를 만들지 못했습니다. 내용이 너무 길거나 qrcode가 없습니다.")
+                image.setText(
+                    "QR 코드를 만들지 못했습니다. 내용이 너무 길거나 qrcode가 없습니다."
+                )
             result_box.addWidget(image)
         else:
             result_view = QTextEdit()

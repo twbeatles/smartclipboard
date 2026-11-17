@@ -52,19 +52,27 @@ def generate_vectors() -> dict[str, Any]:
     # Sample items to encrypt
     samples = [
         {"id": "ascii_password", "plaintext": "SuperSecretPassphrase123!"},
-        {"id": "korean_secret", "plaintext": "스마트클립보드 암호화 보관함 비밀 데이터"},
+        {
+            "id": "korean_secret",
+            "plaintext": "스마트클립보드 암호화 보관함 비밀 데이터",
+        },
         {"id": "api_key", "plaintext": "sk-proj-abcdef0123456789ABCDEF0123456789"},
-        {"id": "multiline_secret", "plaintext": "Line 1: Private Key\nLine 2: Certificate Data\nLine 3: End"},
+        {
+            "id": "multiline_secret",
+            "plaintext": "Line 1: Private Key\nLine 2: Certificate Data\nLine 3: End",
+        },
     ]
 
     encrypted_samples = []
     for sample in samples:
         ciphertext = fernet.encrypt(sample["plaintext"].encode("utf-8")).decode("ascii")
-        encrypted_samples.append({
-            "id": sample["id"],
-            "plaintext": sample["plaintext"],
-            "ciphertext": ciphertext,
-        })
+        encrypted_samples.append(
+            {
+                "id": sample["id"],
+                "plaintext": sample["plaintext"],
+                "ciphertext": ciphertext,
+            }
+        )
 
     corrupted_token = verification_token[:-4] + "XXXX"
 

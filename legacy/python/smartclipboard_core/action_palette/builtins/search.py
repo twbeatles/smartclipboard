@@ -18,7 +18,11 @@ def build_google_search_url(text: str) -> str:
 
 
 def _has_query(context: ActionContext) -> bool:
-    return bool(context.normalized_text) and context.content_type not in {"image", "file", "files"}
+    return bool(context.normalized_text) and context.content_type not in {
+        "image",
+        "file",
+        "files",
+    }
 
 
 def _google(context: ActionContext) -> ActionResult:

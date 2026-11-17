@@ -42,11 +42,9 @@ class ClipboardPaletteAction(Protocol):
     priority: int
     network_required: bool
 
-    def is_applicable(self, context: ActionContext) -> bool:
-        ...
+    def is_applicable(self, context: ActionContext) -> bool: ...
 
-    def execute(self, context: ActionContext) -> ActionResult:
-        ...
+    def execute(self, context: ActionContext) -> ActionResult: ...
 
 
 __all__ = ["ActionContext", "ActionResult", "ClipboardPaletteAction"]

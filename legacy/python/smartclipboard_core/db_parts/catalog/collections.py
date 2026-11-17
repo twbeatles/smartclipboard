@@ -14,17 +14,23 @@ class CollectionCatalogMixin(DBRuntimeMixin):
 
     @staticmethod
     def _collection_exists(cursor, collection_id: int) -> bool:
-        cursor.execute("SELECT 1 FROM collections WHERE id = ? LIMIT 1", (collection_id,))
+        cursor.execute(
+            "SELECT 1 FROM collections WHERE id = ? LIMIT 1", (collection_id,)
+        )
         return cursor.fetchone() is not None
 
-    def add_collection(self, name: str, icon: str = "📁", color: str = "#6366f1") -> int | bool:
+    def add_collection(
+        self, name: str, icon: str = "📁", color: str = "#6366f1"
+    ) -> int | bool:
         normalized_name = self._normalize_collection_name(name)
         if not normalized_name:
             return False
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                collection_row_id = self._add_collection_locked(cursor, normalized_name, icon, color)
+                collection_row_id = self._add_collection_locked(
+                    cursor, normalized_name, icon, color
+                )
                 if collection_row_id:
                     self.conn.commit()
                 return collection_row_id
@@ -37,7 +43,9 @@ class CollectionCatalogMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                cursor.execute("SELECT id, name, icon, color, created_at FROM collections ORDER BY name")
+                cursor.execute(
+                    "SELECT id, name, icon, color, created_at FROM collections ORDER BY name"
+                )
                 return cursor.fetchall()
             except sqlite3.Error as e:
                 logger.error(f"Collection Get Error: {e}")
@@ -62,7 +70,9 @@ class CollectionCatalogMixin(DBRuntimeMixin):
         )
         return cursor.fetchone()
 
-    def _add_collection_locked(self, cursor, normalized_name: str, icon: str, color: str) -> int | bool:
+    def _add_collection_locked(
+        self, cursor, normalized_name: str, icon: str, color: str
+    ) -> int | bool:
         existing = self._get_collection_by_name_locked(cursor, normalized_name)
         if existing:
             logger.warning("Collection Add Error: duplicate name '%s'", normalized_name)
@@ -77,7 +87,9 @@ class CollectionCatalogMixin(DBRuntimeMixin):
             raise sqlite3.Error("Inserted collection row has no id")
         return collection_row_id
 
-    def is_duplicate_collection_name(self, name: str, exclude_id: int | None = None) -> bool:
+    def is_duplicate_collection_name(
+        self, name: str, exclude_id: int | None = None
+    ) -> bool:
         normalized_name = self._normalize_collection_name(name)
         if not normalized_name:
             return False
@@ -85,15 +97,23 @@ class CollectionCatalogMixin(DBRuntimeMixin):
             try:
                 cursor = self.conn.cursor()
                 if exclude_id is None:
-                    cursor.execute("SELECT 1 FROM collections WHERE name = ? LIMIT 1", (normalized_name,))
+                    cursor.execute(
+                        "SELECT 1 FROM collections WHERE name = ? LIMIT 1",
+                        (normalized_name,),
+                    )
                 else:
-                    cursor.execute("SELECT 1 FROM collections WHERE name = ? AND id != ? LIMIT 1", (normalized_name, exclude_id))
+                    cursor.execute(
+                        "SELECT 1 FROM collections WHERE name = ? AND id != ? LIMIT 1",
+                        (normalized_name, exclude_id),
+                    )
                 return cursor.fetchone() is not None
             except sqlite3.Error as e:
                 logger.error(f"Collection Duplicate Check Error: {e}")
                 return False
 
-    def update_collection(self, collection_id: int, name: str, icon: str = "📁", color: str = "#6366f1") -> bool:
+    def update_collection(
+        self, collection_id: int, name: str, icon: str = "📁", color: str = "#6366f1"
+    ) -> bool:
         normalized_name = self._normalize_collection_name(name)
         if not normalized_name:
             return False
@@ -105,7 +125,9 @@ class CollectionCatalogMixin(DBRuntimeMixin):
                     (normalized_name, collection_id),
                 )
                 if cursor.fetchone() is not None:
-                    logger.warning("Collection Update Error: duplicate name '%s'", normalized_name)
+                    logger.warning(
+                        "Collection Update Error: duplicate name '%s'", normalized_name
+                    )
                     return False
                 cursor.execute(
                     "UPDATE collections SET name = ?, icon = ?, color = ? WHERE id = ?",
@@ -123,10 +145,19 @@ class CollectionCatalogMixin(DBRuntimeMixin):
             try:
                 cursor = self.conn.cursor()
                 if not self._collection_exists(cursor, collection_id):
-                    logger.warning("Collection Delete Error: missing collection_id=%s", collection_id)
+                    logger.warning(
+                        "Collection Delete Error: missing collection_id=%s",
+                        collection_id,
+                    )
                     return False
-                cursor.execute("UPDATE history SET collection_id = NULL WHERE collection_id = ?", (collection_id,))
-                cursor.execute("UPDATE deleted_history SET collection_id = NULL WHERE collection_id = ?", (collection_id,))
+                cursor.execute(
+                    "UPDATE history SET collection_id = NULL WHERE collection_id = ?",
+                    (collection_id,),
+                )
+                cursor.execute(
+                    "UPDATE deleted_history SET collection_id = NULL WHERE collection_id = ?",
+                    (collection_id,),
+                )
                 cursor.execute("DELETE FROM collections WHERE id = ?", (collection_id,))
                 self.conn.commit()
                 return cursor.rowcount == 1
@@ -139,14 +170,24 @@ class CollectionCatalogMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                if collection_id is not None and not self._collection_exists(cursor, collection_id):
-                    logger.warning("Assign Collection Error: invalid collection_id=%s", collection_id)
+                if collection_id is not None and not self._collection_exists(
+                    cursor, collection_id
+                ):
+                    logger.warning(
+                        "Assign Collection Error: invalid collection_id=%s",
+                        collection_id,
+                    )
                     return False
                 cursor.execute("SELECT 1 FROM history WHERE id = ? LIMIT 1", (item_id,))
                 if cursor.fetchone() is None:
-                    logger.warning("Assign Collection Error: missing item_id=%s", item_id)
+                    logger.warning(
+                        "Assign Collection Error: missing item_id=%s", item_id
+                    )
                     return False
-                cursor.execute("UPDATE history SET collection_id = ? WHERE id = ?", (collection_id, item_id))
+                cursor.execute(
+                    "UPDATE history SET collection_id = ? WHERE id = ?",
+                    (collection_id, item_id),
+                )
                 self.conn.commit()
                 return cursor.rowcount == 1
             except sqlite3.Error as e:
@@ -210,7 +251,9 @@ class CollectionCatalogMixin(DBRuntimeMixin):
         moved = self.move_items_to_collection([item_id], collection_id)
         return moved > 0
 
-    def move_items_to_collection(self, item_ids: list[int], collection_id: int | None) -> int:
+    def move_items_to_collection(
+        self, item_ids: list[int], collection_id: int | None
+    ) -> int:
         if not item_ids:
             return 0
 
@@ -233,14 +276,23 @@ class CollectionCatalogMixin(DBRuntimeMixin):
         with self.lock:
             try:
                 cursor = self.conn.cursor()
-                if collection_id is not None and not self._collection_exists(cursor, collection_id):
-                    logger.warning("Move Items to Collection Error: invalid collection_id=%s", collection_id)
+                if collection_id is not None and not self._collection_exists(
+                    cursor, collection_id
+                ):
+                    logger.warning(
+                        "Move Items to Collection Error: invalid collection_id=%s",
+                        collection_id,
+                    )
                     return 0
                 cursor.execute(
                     f"UPDATE history SET collection_id = ? WHERE id IN ({placeholders})",
                     [collection_id, *unique_ids],
                 )
-                moved = cursor.rowcount if cursor.rowcount is not None and cursor.rowcount >= 0 else 0
+                moved = (
+                    cursor.rowcount
+                    if cursor.rowcount is not None and cursor.rowcount >= 0
+                    else 0
+                )
                 self.conn.commit()
                 return moved
             except sqlite3.Error as e:

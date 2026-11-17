@@ -18,7 +18,11 @@ class SearchQueryMixin(DBRuntimeMixin):
         uncategorized: bool = False,
     ) -> list:
         q = (query or "").strip()
-        normalized_tag = (tag_filter or "").replace("，", ",").strip().strip(",") if tag_filter else ""
+        normalized_tag = (
+            (tag_filter or "").replace("，", ",").strip().strip(",")
+            if tag_filter
+            else ""
+        )
 
         self._last_search_used_fts = False
         self._last_search_fallback = False
@@ -54,7 +58,14 @@ class SearchQueryMixin(DBRuntimeMixin):
                         sql += " AND h.type = ?"
                         params.append(FILTER_TAG_MAP[type_filter])
                     elif type_filter != "전체":
-                        legacy_map = {"텍스트": "TEXT", "이미지": "IMAGE", "링크": "LINK", "코드": "CODE", "색상": "COLOR", "파일": "FILE"}
+                        legacy_map = {
+                            "텍스트": "TEXT",
+                            "이미지": "IMAGE",
+                            "링크": "LINK",
+                            "코드": "CODE",
+                            "색상": "COLOR",
+                            "파일": "FILE",
+                        }
                         if type_filter in legacy_map:
                             sql += " AND h.type = ?"
                             params.append(legacy_map[type_filter])
@@ -107,7 +118,14 @@ class SearchQueryMixin(DBRuntimeMixin):
                 sql += " AND type = ?"
                 params2.append(FILTER_TAG_MAP[type_filter])
             elif type_filter != "전체":
-                legacy_map = {"텍스트": "TEXT", "이미지": "IMAGE", "링크": "LINK", "코드": "CODE", "색상": "COLOR", "파일": "FILE"}
+                legacy_map = {
+                    "텍스트": "TEXT",
+                    "이미지": "IMAGE",
+                    "링크": "LINK",
+                    "코드": "CODE",
+                    "색상": "COLOR",
+                    "파일": "FILE",
+                }
                 if type_filter in legacy_map:
                     sql += " AND type = ?"
                     params2.append(legacy_map[type_filter])
