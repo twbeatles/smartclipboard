@@ -16,7 +16,8 @@ class LegacyUiContractsTests(unittest.TestCase):
 
     def _method_block(self, method_name: str) -> str:
         pattern = (
-            rf"^    def {re.escape(method_name)}\(self[^\n]*\):\n((?:        .*\n)*)"
+            rf"^    def {re.escape(method_name)}\(self[^\n]*\):\n"
+            r"((?:(?:        .*|\s*)\n)*)"
         )
         match = re.search(pattern, self.source, flags=re.MULTILINE)
         if match is None:
@@ -25,7 +26,7 @@ class LegacyUiContractsTests(unittest.TestCase):
 
     def test_show_toast_calls_are_not_bound_to_mainwindow(self):
         self.assertNotIn("self.show_toast(", self.source)
-        self.assertIn("ToastNotification.show_toast(self,", self.source)
+        self.assertRegex(self.source, r"ToastNotification\.show_toast\(\s*self,")
 
     def test_trash_dialog_supports_extended_selection(self):
         self.assertIn(
@@ -41,7 +42,10 @@ class LegacyUiContractsTests(unittest.TestCase):
 
     def test_restore_data_uses_runtime_db_path_and_reconnects_action_signal(self):
         block = self._method_block("restore_data")
-        self.assertIn('target_db_file = getattr(self.db, "db_file", DB_FILE)', block)
+        self.assertRegex(
+            block,
+            r'target_db_file\s*=\s*getattr\(\s*self\.db,\s*"db_file",\s*DB_FILE\s*\)',
+        )
         self.assertIn(
             "self.action_manager.action_completed.connect(self.on_action_completed)",
             block,
