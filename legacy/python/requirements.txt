@@ -4,7 +4,10 @@
 # ============================================
 # 필수 의존성
 # ============================================
-PyQt6>=6.4.0
+# NOTE: pinned to 6.12.0 because 6.12.1 ships broken type stubs
+# (pyqtSignal requires a non-optional `arguments` param, QWidget parent is
+# typed as Self), which fails `pyright --with-pyright` preflight in CI.
+PyQt6==6.12.0
 keyboard>=0.13.5
 
 # ============================================
