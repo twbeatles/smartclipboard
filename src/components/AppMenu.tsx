@@ -97,7 +97,10 @@ export default function AppMenu(props: Props) {
             value={newCollection}
             onChange={(e) => setNewCollection(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") addCollection();
+              if (e.key === "Enter") {
+                if ((e.nativeEvent as KeyboardEvent).isComposing || e.keyCode === 229) return;
+                addCollection();
+              }
             }}
             placeholder="새 컬렉션 이름 + Enter"
             className="field flex-1 min-w-0"

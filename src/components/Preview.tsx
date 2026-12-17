@@ -111,7 +111,10 @@ export default function Preview(props: Props) {
               if (note !== item.note) props.onSaveNote(note);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Enter") {
+                if ((e.nativeEvent as KeyboardEvent).isComposing || e.keyCode === 229) return;
+                e.currentTarget.blur();
+              }
             }}
             placeholder="메모 추가..."
             className="field flex-1 min-w-0"

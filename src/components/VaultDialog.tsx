@@ -131,7 +131,10 @@ export default function VaultDialog({ onClose, showToast }: Props) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") void open();
+            if (e.key === "Enter") {
+              if ((e.nativeEvent as KeyboardEvent).isComposing || e.keyCode === 229) return;
+              void open();
+            }
           }}
           placeholder={hasPassword ? "마스터 비밀번호" : "새 마스터 비밀번호 (8자 이상)"}
           className="field"
@@ -170,7 +173,10 @@ export default function VaultDialog({ onClose, showToast }: Props) {
           value={secret}
           onChange={(e) => setSecret(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") void add();
+            if (e.key === "Enter") {
+              if ((e.nativeEvent as KeyboardEvent).isComposing || e.keyCode === 229) return;
+              void add();
+            }
           }}
           placeholder="내용"
           className="field flex-1 min-w-0"
