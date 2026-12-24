@@ -61,11 +61,7 @@ impl Saver {
             .spawn(async move {
                 let command = match (saver.flush(&db), key) {
                     // A list loaded meanwhile may still show the old note.
-                    (Ok(()), Key::Note(id)) => Command::Event(AppEvent::HistoryChanged {
-                        id,
-                        item_type: String::new(),
-                        updated: true,
-                    }),
+                    (Ok(()), Key::Note(_)) => Command::Event(AppEvent::history_edited()),
                     (Ok(()), Key::Setting(_)) => return,
                     (Err(_), Key::Note(_)) => Command::Notice(
                         "메모를 저장하지 못했습니다. 잠시 뒤 다시 저장합니다.".into(),

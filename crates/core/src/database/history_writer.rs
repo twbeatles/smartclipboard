@@ -122,7 +122,7 @@ impl Database {
             return Err(AppError::Internal("Content cannot be empty".into()));
         }
 
-        self.with_conn(|conn| {
+        self.with_write(|conn| {
             // 1. Get current item's metadata
             let mut curr_stmt = conn.prepare(
                 "SELECT tags, note, bookmark, collection_id, pinned, pin_order, use_count, timestamp, url_title \
@@ -325,7 +325,7 @@ impl Database {
 
     /// Soft delete an item by moving to deleted_history (7-day retention)
     pub fn soft_delete(&self, item_id: i64) -> Result<()> {
-        self.with_conn(|conn| {
+        self.with_write(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, content, image_data, type, timestamp, tags, note, bookmark, \
                  collection_id, pinned, pin_order, use_count, url_title, file_path, file_signature \
@@ -393,7 +393,7 @@ impl Database {
 
     /// Restore item from deleted_history back to history
     pub fn restore_item(&self, deleted_id: i64) -> Result<i64> {
-        self.with_conn(|conn| {
+        self.with_write(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT original_id, content, image_data, type, original_timestamp, tags, note, \
                  bookmark, collection_id, pinned, pin_order, use_count, url_title, file_path, file_signature \

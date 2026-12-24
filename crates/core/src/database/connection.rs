@@ -1,4 +1,5 @@
 use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Transaction, TransactionBehavior};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -275,6 +276,22 @@ impl Database {
             .lock()
             .map_err(|e| AppError::Internal(format!("Mutex poisoned: {}", e)))?;
         f(&conn)
+    }
+
+    /// Runs several writes as one transaction. `IMMEDIATE` takes the write lock
+    /// up front, so a locked database is waited for: a connection that already
+    /// has a read open gets "database is locked" at once instead.
+    pub fn with_write<F, R>(&self, f: F) -> Result<R>
+    where
+        F: FnOnce(&Connection) -> Result<R>,
+    {
+        self.with_conn(|conn| {
+            // Rolls back when dropped without a commit.
+            let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+            let result = f(&tx)?;
+            tx.commit()?;
+            Ok(result)
+        })
     }
 
     pub fn path(&self) -> &Path {

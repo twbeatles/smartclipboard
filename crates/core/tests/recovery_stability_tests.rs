@@ -254,3 +254,72 @@ fn test_fts_failure_falls_back_to_like() {
         .iter()
         .any(|i| i.content.contains("fallback-probe-xyz-unique")));
 }
+
+/// Trash and transform writes must wait for another connection's lock instead
+/// of failing at once.
+#[test]
+fn test_multi_step_writes_wait_for_a_lock() {
+    let (temp, db) = create_temp_db_copy();
+    let (item_id, _) = db.add_item("lock probe", None, "TEXT").expect("add item");
+    let while_locked = |work: &dyn Fn()| {
+        let other = rusqlite::Connection::open(temp.path()).expect("second connection");
+        other.execute_batch("BEGIN IMMEDIATE").expect("lock");
+        let unlock = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            other.execute_batch("ROLLBACK").expect("unlock");
+        });
+        work();
+        unlock.join().expect("unlock thread");
+    };
+
+    while_locked(&|| {
+        db.replace_text_item_or_merge(item_id, "lock probe 2", "TEXT")
+            .expect("replace waits");
+    });
+    while_locked(&|| db.soft_delete(item_id).expect("delete waits"));
+    let trash_id: i64 = db
+        .with_conn(|conn| {
+            Ok(conn.query_row(
+                "SELECT id FROM deleted_history WHERE original_id = ?",
+                [item_id],
+                |r| r.get(0),
+            )?)
+        })
+        .expect("trash id");
+    while_locked(&|| {
+        db.restore_item(trash_id).expect("restore waits");
+    });
+}
+
+/// A restore that cannot finish must not leave the item in both places.
+#[test]
+fn test_failed_restore_rolls_back() {
+    let (_temp, db) = create_temp_db_copy();
+    let (item_id, _) = db
+        .add_item("rollback probe", None, "TEXT")
+        .expect("add item");
+    db.soft_delete(item_id).expect("soft delete");
+    let count = |table: &str| -> i64 {
+        db.with_conn(|conn| {
+            let sql = format!("SELECT COUNT(*) FROM {table} WHERE content = 'rollback probe'");
+            Ok(conn.query_row(&sql, [], |r| r.get(0))?)
+        })
+        .expect("count")
+    };
+    let trash_id: i64 = db
+        .with_conn(|conn| {
+            conn.execute_batch(
+                "CREATE TRIGGER block_delete BEFORE DELETE ON deleted_history \
+                 BEGIN SELECT RAISE(ABORT, 'blocked'); END",
+            )?;
+            Ok(conn.query_row(
+                "SELECT id FROM deleted_history WHERE content = 'rollback probe'",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .expect("trash id");
+
+    assert!(db.restore_item(trash_id).is_err());
+    assert_eq!((count("history"), count("deleted_history")), (0, 1));
+}

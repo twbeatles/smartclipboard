@@ -9,10 +9,11 @@ use smartclipboard_core::action_palette::{action_effect, PaletteAction, BUILTIN_
 use smartclipboard_core::app_state::AppState;
 use smartclipboard_core::database::HistoryItem;
 use smartclipboard_core::errors::AppError;
+use smartclipboard_core::events::EventSink;
 use smartclipboard_core::services;
 
 use crate::format;
-use crate::jobs::{self, Callback};
+use crate::jobs;
 use crate::theme::Palette;
 
 const RESULT_CHARS: usize = 5_000;
@@ -25,7 +26,7 @@ struct Outcome {
 
 struct TransformView {
     state: AppState,
-    changed: Callback,
+    events: EventSink,
     item_id: i64,
     source: SharedString,
     busy: bool,
@@ -35,13 +36,13 @@ struct TransformView {
 pub fn open(
     state: &AppState,
     item: &HistoryItem,
-    changed: Callback,
+    events: &EventSink,
     window: &mut Window,
     cx: &mut App,
 ) {
     let view = cx.new(|_| TransformView {
         state: state.clone(),
-        changed,
+        events: events.clone(),
         item_id: item.id,
         source: format::summarize(item).into(),
         busy: false,
@@ -60,12 +61,13 @@ impl TransformView {
     fn run(&mut self, action: &'static PaletteAction, window: &mut Window, cx: &mut Context<Self>) {
         self.busy = true;
         let item_id = self.item_id;
-        jobs::run(
+        jobs::edit(
             &self.state,
+            &self.events,
             window,
             cx,
             move |state| services::run_palette_action(state, item_id, action.id),
-            move |this, result, window, cx| {
+            move |this, result, _, cx| {
                 this.busy = false;
                 let effect = action_effect(action.id);
                 this.outcome = Some(match result {
@@ -87,9 +89,6 @@ impl TransformView {
                         }
                     }
                 });
-                if effect == "replace" {
-                    (this.changed)(window, cx);
-                }
                 cx.notify();
             },
         );

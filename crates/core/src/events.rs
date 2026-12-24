@@ -23,6 +23,17 @@ pub enum AppEvent {
     },
 }
 
+impl AppEvent {
+    /// The user edited the history, not necessarily one item.
+    pub fn history_edited() -> Self {
+        AppEvent::HistoryChanged {
+            id: 0,
+            item_type: String::new(),
+            updated: true,
+        }
+    }
+}
+
 /// Called from background threads: implementations must hop to the UI thread.
 pub type EventSink = Arc<dyn Fn(AppEvent) + Send + Sync>;
 

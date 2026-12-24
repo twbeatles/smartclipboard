@@ -46,7 +46,8 @@ development surface.
   `native_call` in `mini.rs`, or call from an async context.
 - Database, file and network work runs through `jobs::run`, not on the UI thread.
   Notes and settings go through `Saver`, which writes them in order; `jobs::run`,
-  export and quitting flush it first.
+  export and quitting flush it first. Edits use `jobs::edit`, which tells every
+  list to reload even if the dialog that started them is closed.
 - Plain dialogs return `false` from `on_ok`, or Enter in an input closes them.
 - Closing the main window frees it; the mini window is reused and hidden.
 - Colors come from `Palette`. Red is only for the selected sticker and

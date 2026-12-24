@@ -6,23 +6,24 @@ use gpui_kit::component::{Sizable as _, WindowExt as _};
 use gpui_kit::{div, prelude::*, px, App, Context, Window};
 use smartclipboard_core::app_state::AppState;
 use smartclipboard_core::database::TrashItem;
+use smartclipboard_core::events::EventSink;
 
 use crate::format;
-use crate::jobs::{self, Callback};
+use crate::jobs;
 use crate::theme::Palette;
 use crate::widgets::{confirm, sticker, toast};
 
 struct TrashView {
     state: AppState,
-    changed: Callback,
+    events: EventSink,
     items: Option<Vec<TrashItem>>,
 }
 
-pub fn open(state: &AppState, changed: Callback, window: &mut Window, cx: &mut App) {
+pub fn open(state: &AppState, events: &EventSink, window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| {
         let view = TrashView {
             state: state.clone(),
-            changed,
+            events: events.clone(),
             items: None,
         };
         view.load(window, cx);
@@ -56,18 +57,16 @@ impl TrashView {
     }
 
     fn restore(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
-        jobs::run(
+        jobs::edit(
             &self.state,
+            &self.events,
             window,
             cx,
             move |state| state.db.restore_item(id),
             |this, result, window, cx| {
-                match result {
-                    Ok(_) => (this.changed)(window, cx),
-                    Err(e) => {
-                        tracing::error!("Restore failed: {:?}", e);
-                        toast("복원하지 못했습니다.", window, cx);
-                    }
+                if let Err(e) = result {
+                    tracing::error!("Restore failed: {:?}", e);
+                    toast("복원하지 못했습니다.", window, cx);
                 }
                 this.load(window, cx);
             },

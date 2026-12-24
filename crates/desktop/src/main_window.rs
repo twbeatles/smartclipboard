@@ -20,7 +20,7 @@ use gpui_kit::{
 };
 use smartclipboard_core::app_state::AppState;
 use smartclipboard_core::database::{Collection, HistoryCounts, HistoryItem, SearchFilter};
-use smartclipboard_core::events::EventSink;
+use smartclipboard_core::events::{AppEvent, EventSink};
 use smartclipboard_core::updater::flow as updates;
 use smartclipboard_core::{import_export, paste, services};
 
@@ -407,17 +407,17 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        jobs::run(
+        jobs::edit(
             &self.state,
+            &self.events,
             window,
             cx,
             work,
-            move |this, result, window, cx| {
+            move |_, result, window, cx| {
                 if let Err(e) = result {
                     tracing::error!("{} {:?}", failure, e);
                     toast(failure, window, cx);
                 }
-                this.reload(window, cx);
             },
         );
     }
@@ -506,16 +506,7 @@ impl MainView {
         let Some(item) = self.selected_item().filter(|item| can_transform(item)) else {
             return;
         };
-        let changed = self.reload_callback(cx);
-        transform::open(&self.state, item, changed, window, cx);
-    }
-
-    /// Lets dialogs refresh the list after they change something.
-    fn reload_callback(&self, cx: &mut Context<Self>) -> jobs::Callback {
-        let this = cx.weak_entity();
-        std::rc::Rc::new(move |window, cx| {
-            let _ = this.update(cx, |this, cx| this.reload(window, cx));
-        })
+        transform::open(&self.state, item, &self.events, window, cx);
     }
 
     // ---------- Menu actions ----------
@@ -630,6 +621,7 @@ impl MainView {
             prompt: Some("JSON 또는 CSV 파일 선택".into()),
         });
         let state = self.state.clone();
+        let events = self.events.clone();
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = source.await else {
                 return;
@@ -639,9 +631,14 @@ impl MainView {
             };
             let result = cx
                 .background_executor()
-                .spawn(async move { import_file(&state, path) })
+                .spawn(async move {
+                    let count = import_file(&state, path)?;
+                    // The window may be closed and open again by now.
+                    events(AppEvent::history_edited());
+                    smartclipboard_core::errors::Result::Ok(count)
+                })
                 .await;
-            let _ = this.update_in(cx, |this, window, cx| {
+            let _ = this.update_in(cx, |_, window, cx| {
                 let message = match result {
                     Ok(count) => format!("{count}개를 가져왔습니다."),
                     Err(e) => {
@@ -650,7 +647,6 @@ impl MainView {
                     }
                 };
                 toast(message, window, cx);
-                this.reload(window, cx);
             });
         })
         .detach();
@@ -919,8 +915,7 @@ impl MainView {
                 menu.separator()
                     .item(item("보안 보관함", Self::open_vault))
                     .item(item("휴지통", |this, window, cx| {
-                        let changed = this.reload_callback(cx);
-                        trash::open(&this.state, changed, window, cx)
+                        trash::open(&this.state, &this.events, window, cx)
                     }))
                     .separator()
                     .submenu("내보내기", window, cx, move |menu, _, _| {

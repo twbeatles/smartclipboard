@@ -1,14 +1,11 @@
 //! Database and network work off the UI thread.
 
-use std::rc::Rc;
-
-use gpui_kit::{App, Context, Window};
+use gpui_kit::{Context, Window};
 use smartclipboard_core::app_state::AppState;
 use smartclipboard_core::errors::Result;
+use smartclipboard_core::events::{AppEvent, EventSink};
 
 use crate::saver::Saver;
-
-pub type Callback = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Runs `work` in the background, after the queued notes and settings, and `done` on the view, unless the view or
 /// its window is gone by then.
@@ -31,4 +28,23 @@ pub fn run<V: 'static, T: Send + 'static>(
         let _ = this.update_in(cx, |this, window, cx| done(this, result, window, cx));
     })
     .detach();
+}
+
+/// Like [`run`], for work that edits the history. Every list reloads on
+/// success, even when the view that started the work is gone by then.
+pub fn edit<V: 'static, T: Send + 'static>(
+    state: &AppState,
+    events: &EventSink,
+    window: &Window,
+    cx: &mut Context<V>,
+    work: impl FnOnce(&AppState) -> Result<T> + Send + 'static,
+    done: impl FnOnce(&mut V, Result<T>, &mut Window, &mut Context<V>) + 'static,
+) {
+    let events = events.clone();
+    let work = move |state: &AppState| {
+        let result = work(state)?;
+        events(AppEvent::history_edited());
+        Ok(result)
+    };
+    run(state, window, cx, work, done);
 }
