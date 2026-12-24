@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use sha2::{Digest, Sha256};
 
 use crate::errors::{AppError, Result};
+use crate::paths::{data_dir_override, DATA_DIR_FLAG};
 use crate::updater::manifest::{fetch_https, ReleaseManifest};
 
 pub const ARTIFACT_CHUNK_BYTES: usize = 1024 * 1024;
@@ -605,11 +606,20 @@ pub fn relaunch_after_update(argv: &[String]) {
     if !args.target.is_file() || !wait_for_exit(args.parent_pid, APPLY_WAIT_TIMEOUT) {
         return;
     }
-    let mut cmd = Command::new(&args.target);
-    strip_bootloader_env(&mut cmd);
+    let mut cmd = relaunch_command(&args.target, argv);
     if let Err(e) = cmd.spawn() {
         eprintln!("update helper: cannot restart the app: {}", e);
     }
+}
+
+/// Starts `target` with the data folder the updated app was running with.
+pub fn relaunch_command(target: &Path, argv: &[String]) -> Command {
+    let mut cmd = Command::new(target);
+    if let Some(data_dir) = data_dir_override(argv) {
+        cmd.arg(DATA_DIR_FLAG).arg(data_dir);
+    }
+    strip_bootloader_env(&mut cmd);
+    cmd
 }
 
 fn failed_outcome(

@@ -14,6 +14,7 @@ use super::{
     UpdateCheck, UPDATE_RESULT_FILENAME,
 };
 use crate::errors::{AppError, Result};
+use crate::paths::{data_dir_override, DATA_DIR_FLAG};
 
 fn current_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
@@ -161,7 +162,7 @@ pub fn apply(staged_path: &str) -> Result<UpdateApplyDto> {
         .map_err(|e| AppError::Internal(format!("Cannot create staging dir: {}", e)))?;
     let helper = staging_root.join(format!("update-helper-{}.exe", std::process::id()));
     let result_file = staging_root.join(UPDATE_RESULT_FILENAME);
-    let args = vec![
+    let mut args = vec![
         "--apply-update".to_string(),
         "--update-target".to_string(),
         exe.to_string_lossy().into_owned(),
@@ -178,6 +179,13 @@ pub fn apply(staged_path: &str) -> Result<UpdateApplyDto> {
         "--update-result-file".to_string(),
         result_file.to_string_lossy().into_owned(),
     ];
+    // The helper starts the updated app with the same data folder.
+    let argv: Vec<String> = std::env::args().collect();
+    if let Some(data_dir) = data_dir_override(&argv) {
+        let data_dir = std::path::absolute(&data_dir).unwrap_or(data_dir);
+        args.push(DATA_DIR_FLAG.to_string());
+        args.push(data_dir.to_string_lossy().into_owned());
+    }
     launch_update_helper(&exe, &helper, &args)?;
     Ok(UpdateApplyDto {
         status: "helper_launched".to_string(),

@@ -13,7 +13,7 @@ pub mod manifest;
 pub use installer::{
     apply_staged_update, cleanup_old_backups, consume_update_result, default_public_key_b64,
     download_artifact_to_stage, is_bootloader_env_key, launch_update_helper,
-    parse_apply_update_args, recover_interrupted_replace, relaunch_after_update,
+    parse_apply_update_args, recover_interrupted_replace, relaunch_after_update, relaunch_command,
     resolve_update_staging_root, run_apply_update_cli, stage_artifact, strip_bootloader_env,
     write_update_result, write_update_result_to_path, ApplyRequest, ApplyUpdateArgs, SmokeCheck,
     StagedArtifact, UpdateApplyOutcome, APPLY_WAIT_TIMEOUT, ARTIFACT_CHUNK_BYTES,

@@ -13,10 +13,10 @@ use smartclipboard_core::errors::AppError;
 use smartclipboard_core::updater::{
     apply_staged_update, canonical_manifest_payload, cleanup_old_backups, consume_update_result,
     default_manifest_url, fetch_https, is_bootloader_env_key, is_newer_version,
-    parse_apply_update_args, recover_interrupted_replace, resolve_update_staging_root,
-    stage_artifact, verify_release_manifest, write_update_result, write_update_result_to_path,
-    ApplyRequest, ReleaseManifest, UpdateApplyOutcome, ARTIFACT_MAX_BYTES,
-    EMBEDDED_UPDATE_PUBLIC_KEY_B64,
+    parse_apply_update_args, recover_interrupted_replace, relaunch_command,
+    resolve_update_staging_root, stage_artifact, verify_release_manifest, write_update_result,
+    write_update_result_to_path, ApplyRequest, ReleaseManifest, UpdateApplyOutcome,
+    ARTIFACT_MAX_BYTES, EMBEDDED_UPDATE_PUBLIC_KEY_B64,
 };
 use tempfile::TempDir;
 
@@ -558,6 +558,19 @@ fn test_parse_apply_update_args() {
     let truncated = apply_cli_argv();
     let truncated = &truncated[..truncated.len() - 2];
     assert!(parse_apply_update_args(truncated).is_err());
+}
+
+#[test]
+fn test_relaunch_keeps_the_data_dir() {
+    let target = Path::new("C:/App/SmartClipboard.exe");
+    let mut argv = apply_cli_argv();
+    assert_eq!(relaunch_command(target, &argv).get_args().count(), 0);
+
+    argv.extend(["--data-dir".to_string(), "D:/My Data".to_string()]);
+    assert!(parse_apply_update_args(&argv).is_ok());
+    let cmd = relaunch_command(target, &argv);
+    let args: Vec<_> = cmd.get_args().collect();
+    assert_eq!(args, ["--data-dir", "D:/My Data"]);
 }
 
 #[test]

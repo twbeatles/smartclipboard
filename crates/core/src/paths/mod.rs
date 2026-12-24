@@ -1,20 +1,23 @@
 use std::path::PathBuf;
 
+pub const DATA_DIR_FLAG: &str = "--data-dir";
+
+/// The folder given with `--data-dir`, if any.
+pub fn data_dir_override(argv: &[String]) -> Option<PathBuf> {
+    let at = argv.iter().position(|arg| arg == DATA_DIR_FLAG)?;
+    argv.get(at + 1).map(PathBuf::from)
+}
+
 /// Resolves application data directory following the migration plan priority:
 /// 1. --data-dir command-line argument override
 /// 2. %LOCALAPPDATA%\SmartClipboard
 /// 3. Portable adjacent directory
 pub fn resolve_app_data_dir() -> PathBuf {
     // 1. Command-line --data-dir override
-    let mut args = std::env::args();
-    while let Some(arg) = args.next() {
-        if arg == "--data-dir" {
-            if let Some(val) = args.next() {
-                let p = PathBuf::from(val);
-                let _ = std::fs::create_dir_all(&p);
-                return p;
-            }
-        }
+    let argv: Vec<String> = std::env::args().collect();
+    if let Some(p) = data_dir_override(&argv) {
+        let _ = std::fs::create_dir_all(&p);
+        return p;
     }
 
     // 2. %LOCALAPPDATA%\SmartClipboard
