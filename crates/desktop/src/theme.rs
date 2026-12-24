@@ -4,6 +4,8 @@ use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::{rgb, Anchor, App, Global, Hsla, WindowAppearance};
 use smartclipboard_core::app_state::AppState;
 
+use crate::saver::{Key, Saver};
+
 const SETTING: &str = "theme";
 
 /// How the app picks its colors.
@@ -116,9 +118,8 @@ pub fn init(state: &AppState, cx: &mut App) {
 pub fn set(preference: Preference, state: &AppState, cx: &mut App) {
     cx.set_global(preference);
     refresh(cx);
-    if let Err(e) = state.db.set_setting(SETTING, preference.key()) {
-        tracing::warn!("Failed to save the theme: {:?}", e);
-    }
+    let value = preference.key().to_string();
+    Saver::get(cx).save(state, Key::Setting(SETTING), value, cx);
 }
 
 /// Applies the preference to the app and the component library. Call again

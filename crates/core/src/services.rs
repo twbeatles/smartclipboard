@@ -28,10 +28,10 @@ pub fn open_app_state(db_path: &Path) -> Result<AppState> {
     let flag = |key: &str| state.db.get_setting(key).ok().flatten().as_deref() == Some("1");
     state
         .privacy_mode
-        .store(flag("privacy_mode"), Ordering::SeqCst);
+        .store(flag(PRIVACY_SETTING), Ordering::SeqCst);
     state
         .monitoring_paused
-        .store(flag("monitoring_paused"), Ordering::SeqCst);
+        .store(flag(PAUSED_SETTING), Ordering::SeqCst);
     match state.db.purge_expired_trash() {
         Ok(0) => {}
         Ok(n) => tracing::info!("Purged {} expired trash rows", n),
@@ -49,22 +49,20 @@ pub fn start_capture(state: &AppState, events: EventSink) {
     std::mem::forget(listener);
 }
 
-pub fn set_privacy(state: &AppState, events: &EventSink, enabled: bool) -> Result<()> {
+/// Settings that keep the capture state ("1" or "0") across restarts.
+pub const PRIVACY_SETTING: &str = "privacy_mode";
+pub const PAUSED_SETTING: &str = "monitoring_paused";
+
+/// Takes effect at once; the caller stores [`PRIVACY_SETTING`].
+pub fn set_privacy(state: &AppState, events: &EventSink, enabled: bool) {
     state.privacy_mode.store(enabled, Ordering::SeqCst);
-    let saved = state
-        .db
-        .set_setting("privacy_mode", if enabled { "1" } else { "0" });
     events(AppEvent::PrivacyChanged(enabled));
-    saved
 }
 
-pub fn set_monitoring(state: &AppState, events: &EventSink, enabled: bool) -> Result<()> {
+/// Takes effect at once; the caller stores [`PAUSED_SETTING`].
+pub fn set_monitoring(state: &AppState, events: &EventSink, enabled: bool) {
     state.monitoring_paused.store(!enabled, Ordering::SeqCst);
-    let saved = state
-        .db
-        .set_setting("monitoring_paused", if enabled { "0" } else { "1" });
     events(AppEvent::MonitoringChanged(enabled));
-    saved
 }
 
 /// Runs a palette action on a history item. `replace` actions write the

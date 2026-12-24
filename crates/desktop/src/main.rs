@@ -6,6 +6,7 @@ mod icons;
 mod jobs;
 mod main_window;
 mod mini;
+mod saver;
 mod shell;
 mod theme;
 mod transform;

@@ -18,6 +18,7 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 
 use crate::main_window::MainWindow;
 use crate::mini::MiniWindow;
+use crate::saver::{Key, Saver};
 
 const MINI_SHORTCUT: &str = "Alt+V";
 const PASTE_LAST_SHORTCUT: &str = "Ctrl+Shift+Z";
@@ -50,6 +51,7 @@ struct Shell {
 }
 
 pub fn start(state: AppState, commands: Sender<Command>, inbox: Receiver<Command>, cx: &mut App) {
+    cx.set_global(Saver::new(commands.clone()));
     let events: EventSink = {
         let commands = commands.clone();
         Arc::new(move |event| {
@@ -132,6 +134,11 @@ impl Shell {
         }
     }
 
+    fn save_flag(&self, setting: &'static str, on: bool, cx: &mut AsyncApp) {
+        let value = if on { "1" } else { "0" }.to_string();
+        cx.update(|cx| Saver::get(cx).save(&self.state, Key::Setting(setting), value, cx));
+    }
+
     fn notify(&mut self, notice: String, cx: &mut AsyncApp) {
         match &self.main {
             Some(main) if main.is_open(cx) => main.notify(notice, cx),
@@ -155,20 +162,25 @@ impl Shell {
             }
             Command::TogglePrivacy => {
                 let enabled = !self.state.privacy_mode.load(Ordering::SeqCst);
-                if let Err(e) = services::set_privacy(&self.state, &self.events, enabled) {
-                    tracing::warn!("Failed to save privacy mode: {:?}", e);
-                }
+                services::set_privacy(&self.state, &self.events, enabled);
+                self.save_flag(services::PRIVACY_SETTING, enabled, cx);
             }
             Command::ToggleMonitoring => {
                 let enabled = self.state.monitoring_paused.load(Ordering::SeqCst);
-                if let Err(e) = services::set_monitoring(&self.state, &self.events, enabled) {
-                    tracing::warn!("Failed to save monitoring state: {:?}", e);
-                }
+                services::set_monitoring(&self.state, &self.events, enabled);
+                self.save_flag(services::PAUSED_SETTING, !enabled, cx);
             }
             Command::Quit => {
                 if let Some(main) = &self.main {
                     main.save_note(cx);
                 }
+                let saver = cx.update(|cx| Saver::get(cx));
+                let db = self.state.db.clone();
+                // Quit only after the last note is written; a failure is logged.
+                let _ = cx
+                    .background_executor()
+                    .spawn(async move { saver.flush(&db) })
+                    .await;
                 self.state.vault.lock();
                 cx.update(|cx| cx.quit())
             }

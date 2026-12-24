@@ -25,6 +25,7 @@ use smartclipboard_core::updater::flow as updates;
 use smartclipboard_core::{import_export, paste, services};
 
 use crate::format::{self, Day};
+use crate::saver::{Key, Saver};
 use crate::shell::Command;
 use crate::theme::{self, Palette, Preference};
 use crate::widgets::{capture_label, confirm, sticker, toast, window_button};
@@ -287,6 +288,12 @@ impl MainView {
                 match loaded {
                     Ok((items, counts, collections)) => {
                         this.items = items;
+                        let saver = Saver::get(cx);
+                        for item in &mut this.items {
+                            if let Some(note) = saver.pending_note(item.id) {
+                                item.note = note;
+                            }
+                        }
                         this.counts = counts;
                         this.collections = collections;
                         this.show_items(searching, window, cx);
@@ -383,15 +390,11 @@ impl MainView {
         if text == *saved {
             return;
         }
-        match self.state.db.set_note(*id, &text) {
-            Ok(()) => {
-                if let Some(item) = self.items.iter_mut().find(|item| item.id == *id) {
-                    item.note = text.clone();
-                }
-                *saved = text;
-            }
-            Err(e) => tracing::error!("Failed to save a note: {:?}", e),
+        if let Some(item) = self.items.iter_mut().find(|item| item.id == *id) {
+            item.note = text.clone();
         }
+        *saved = text.clone();
+        Saver::get(cx).save(&self.state, Key::Note(*id), text, cx);
     }
 
     // ---------- Item actions ----------
@@ -575,6 +578,7 @@ impl MainView {
     fn export(&mut self, kind: ExportKind, window: &mut Window, cx: &mut Context<Self>) {
         let target = cx.prompt_for_new_path(&documents_dir(), Some(kind.file_name()));
         let state = self.state.clone();
+        let saver = Saver::get(cx);
         cx.spawn_in(window, async move |_, cx| {
             let path = match target.await {
                 Ok(Ok(Some(path))) => path,
@@ -587,6 +591,7 @@ impl MainView {
             let result = cx
                 .background_executor()
                 .spawn(async move {
+                    let _ = saver.flush(&state.db);
                     let text = match kind {
                         ExportKind::Json => import_export::export_to_json(&state.db),
                         ExportKind::Csv => import_export::export_to_csv(&state.db),
@@ -702,20 +707,16 @@ impl MainView {
                 this.update_busy = false;
                 match result {
                     Ok(download) => {
-                        let commands = this.commands.clone();
+                        let view = cx.weak_entity();
                         confirm(
                             format!("v{} 설치 준비 완료", download.version),
                             "파일 검증을 마쳤습니다. 설치하고 다시 시작할까요?",
                             "설치",
                             false,
-                            move |window, cx| match updates::apply(&download.staged_path) {
-                                Ok(_) => {
-                                    let _ = commands.try_send(Command::Quit);
-                                }
-                                Err(e) => {
-                                    tracing::error!("Update failed: {:?}", e);
-                                    toast("업데이트를 설치하지 못했습니다.", window, cx);
-                                }
+                            move |window, cx| {
+                                let path = download.staged_path.clone();
+                                let _ =
+                                    view.update(cx, |this, cx| this.apply_update(path, window, cx));
                             },
                             window,
                             cx,
@@ -724,6 +725,47 @@ impl MainView {
                     Err(e) => {
                         tracing::error!("Update download failed: {:?}", e);
                         toast("업데이트를 내려받지 못했습니다.", window, cx);
+                    }
+                }
+            },
+        );
+    }
+
+    fn open_vault(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        jobs::run(
+            &self.state,
+            window,
+            cx,
+            |state| state.db.vault_has_password(),
+            |this, result, window, cx| match result {
+                Ok(has_password) => vault::open(&this.state, has_password, window, cx),
+                Err(e) => {
+                    tracing::error!("Vault check failed: {:?}", e);
+                    toast("보관함을 열지 못했습니다.", window, cx);
+                }
+            },
+        );
+    }
+
+    /// Checks the update once more, starts the installer and quits.
+    fn apply_update(&mut self, staged_path: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.update_busy {
+            return;
+        }
+        self.update_busy = true;
+        toast("업데이트를 설치하는 중입니다.", window, cx);
+        jobs::run(
+            &self.state,
+            window,
+            cx,
+            move |_| updates::apply(&staged_path),
+            |this, result, window, cx| {
+                this.update_busy = false;
+                match result {
+                    Ok(_) => this.send(Command::Quit),
+                    Err(e) => {
+                        tracing::error!("Update failed: {:?}", e);
+                        toast("업데이트를 설치하지 못했습니다.", window, cx);
                     }
                 }
             },
@@ -862,9 +904,7 @@ impl MainView {
                     None => menu,
                 };
                 menu.separator()
-                    .item(item("보안 보관함", |this, window, cx| {
-                        vault::open(&this.state, window, cx)
-                    }))
+                    .item(item("보안 보관함", Self::open_vault))
                     .item(item("휴지통", |this, window, cx| {
                         let changed = this.reload_callback(cx);
                         trash::open(&this.state, changed, window, cx)

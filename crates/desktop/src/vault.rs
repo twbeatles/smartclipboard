@@ -36,8 +36,9 @@ impl Drop for VaultView {
     }
 }
 
-pub fn open(state: &AppState, window: &mut Window, cx: &mut App) {
-    let view = cx.new(|cx| VaultView::new(state.clone(), window, cx));
+/// `has_password`: whether the vault exists; otherwise the dialog creates it.
+pub fn open(state: &AppState, has_password: bool, window: &mut Window, cx: &mut App) {
+    let view = cx.new(|cx| VaultView::new(state.clone(), has_password, window, cx));
     window.open_dialog(cx, move |dialog, _, _| {
         dialog
             .title("보안 보관함")
@@ -49,8 +50,12 @@ pub fn open(state: &AppState, window: &mut Window, cx: &mut App) {
 }
 
 impl VaultView {
-    fn new(state: AppState, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let has_password = state.db.vault_has_password().unwrap_or(false);
+    fn new(
+        state: AppState,
+        has_password: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let password = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
@@ -182,46 +187,75 @@ impl VaultView {
         self.fail(message, cx);
     }
 
-    fn reload(&mut self, cx: &mut Context<Self>) {
-        match self.state.vault.list_secrets(&self.state.db) {
-            Ok(items) => self.items = items,
-            Err(e) => {
-                tracing::error!("Vault list failed: {:?}", e);
-                self.relock("보관함을 다시 열어 주세요.", cx);
-            }
-        }
-        cx.notify();
+    fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        jobs::run(
+            &self.state,
+            window,
+            cx,
+            |state| state.vault.list_secrets(&state.db),
+            |this, result, _, cx| {
+                match result {
+                    Ok(items) => this.items = items,
+                    Err(e) => {
+                        tracing::error!("Vault list failed: {:?}", e);
+                        this.relock("보관함을 다시 열어 주세요.", cx);
+                    }
+                }
+                cx.notify();
+            },
+        );
     }
 
     fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let label = self.label.read(cx).value().trim().to_string();
         let secret = self.secret.read(cx).value().to_string();
+        if self.busy {
+            return;
+        }
         if label.is_empty() || secret.is_empty() {
             return self.fail("이름과 내용을 모두 입력해 주세요.", cx);
         }
-        match self.state.vault.add_secret(&label, &secret, &self.state.db) {
-            Ok(_) => {
-                self.error = None;
-                Self::clear(&self.label, window, cx);
-                Self::clear(&self.secret, window, cx);
-                self.label.update(cx, |label, cx| label.focus(window, cx));
-                self.reload(cx);
-            }
-            Err(e) => {
-                tracing::error!("Vault add failed: {:?}", e);
-                self.relock("저장하지 못했습니다. 보관함을 다시 열어 주세요.", cx);
-            }
-        }
+        self.busy = true;
+        cx.notify();
+        jobs::run(
+            &self.state,
+            window,
+            cx,
+            move |state| state.vault.add_secret(&label, &secret, &state.db),
+            |this, result, window, cx| {
+                this.busy = false;
+                match result {
+                    Ok(_) => {
+                        this.error = None;
+                        Self::clear(&this.label, window, cx);
+                        Self::clear(&this.secret, window, cx);
+                        this.label.update(cx, |label, cx| label.focus(window, cx));
+                        this.reload(window, cx);
+                    }
+                    Err(e) => {
+                        tracing::error!("Vault add failed: {:?}", e);
+                        this.relock("저장하지 못했습니다. 보관함을 다시 열어 주세요.", cx);
+                    }
+                }
+                cx.notify();
+            },
+        );
     }
 
     fn copy(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
-        match services::copy_secret(&self.state, id) {
-            Ok(()) => toast("복사했습니다. 30초 뒤 클립보드에서 지워집니다.", window, cx),
-            Err(e) => {
-                tracing::error!("Vault copy failed: {:?}", e);
-                self.relock("복사하지 못했습니다. 보관함을 다시 열어 주세요.", cx);
-            }
-        }
+        jobs::run(
+            &self.state,
+            window,
+            cx,
+            move |state| services::copy_secret(state, id),
+            |this, result, window, cx| match result {
+                Ok(()) => toast("복사했습니다. 30초 뒤 클립보드에서 지워집니다.", window, cx),
+                Err(e) => {
+                    tracing::error!("Vault copy failed: {:?}", e);
+                    this.relock("복사하지 못했습니다. 보관함을 다시 열어 주세요.", cx);
+                }
+            },
+        );
     }
 
     fn delete(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
@@ -231,15 +265,21 @@ impl VaultView {
             "이 항목은 되돌릴 수 없습니다.",
             "삭제",
             true,
-            move |_, cx| {
+            move |window, cx| {
                 let _ = this.update(cx, |this, cx| {
-                    match this.state.vault.delete_secret(id, &this.state.db) {
-                        Ok(()) => this.reload(cx),
-                        Err(e) => {
-                            tracing::error!("Vault delete failed: {:?}", e);
-                            this.fail("삭제하지 못했습니다.", cx);
-                        }
-                    }
+                    jobs::run(
+                        &this.state,
+                        window,
+                        cx,
+                        move |state| state.vault.delete_secret(id, &state.db),
+                        |this, result, window, cx| match result {
+                            Ok(()) => this.reload(window, cx),
+                            Err(e) => {
+                                tracing::error!("Vault delete failed: {:?}", e);
+                                this.fail("삭제하지 못했습니다.", cx);
+                            }
+                        },
+                    );
                 });
             },
             window,
