@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   release-native:
-    name: Build & Release Native (Rust + Tauri 2)
+    name: Build & Release Native (Rust + GPUI)
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -24,28 +24,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: 26
-          cache: npm
-
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install Frontend Dependencies
-        run: npm ci
-
-      - name: Build Frontend
-        run: npm run build
-
-      - name: Build Tauri Release Binary
-        run: npx tauri build
+      - name: Build Release Binary
+        run: cargo build --release --locked -p smartclipboard-desktop
 
       - name: Prepare Artifact
         shell: pwsh
         run: |
-          $bin = "src-tauri/target/release/smartclipboard-native.exe"
+          $bin = "target/release/smartclipboard-desktop.exe"
           if (-not (Test-Path $bin)) { throw "Binary not found: $bin" }
           $tag = "${{ github.ref_name }}"
           $dest = "SmartClipboard-Native-$tag-Windows.exe"
@@ -78,7 +66,7 @@ jobs:
           $smoke = Start-Process -FilePath (Join-Path $PWD "${{ env.NATIVE_ARTIFACT }}") -ArgumentList "--smoke" -NoNewWindow -Wait -PassThru
           if ($smoke.ExitCode -ne 0) { throw "Native smoke check failed: $($smoke.ExitCode)" }
           python -m pip install --quiet -r legacy/python/requirements.txt cryptography
-          $cargoVersion = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          $cargoVersion = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
           $tag = "${{ github.ref_name }}".TrimStart('v')
           $cargoShort = $cargoVersion -replace '(\.0)+$',''
           if ($tag -ne $cargoVersion -and $tag -ne $cargoShort) {

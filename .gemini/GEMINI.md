@@ -2,14 +2,14 @@
 
 ## 프로젝트 현황
 
-- **메인 코어**: Rust + Tauri 2 + React 19 + TypeScript (`src-tauri/`, `src/`)
+- **메인 코어**: Rust + GPUI (`crates/core/`, `crates/desktop/`)
 - **레거시 에디션**: 기존 Python/PyQt6 구현체는 `legacy/python/`에 온전히 보존
 - **DB 스키마**: 기존 SQLite WAL `clipboard_history_v6.db` 바이너리 100% 호환
-- **테스트 스위트**: `src-tauri/tests/` (Rust 네이티브 30건), `legacy/python/tests/` (Python 230건)
+- **테스트 스위트**: `crates/core/tests/` 및 각 크레이트 단위 테스트 (Rust 네이티브), `legacy/python/tests/` (Python 230건)
 
 ## 작업 원칙
 
-1. 신규 기능 및 버그 수정은 루트의 Tauri/Rust 네이티브 구현(`src-tauri/` 및 `src/`) 우선 반영
+1. 신규 기능 및 버그 수정은 루트의 Rust 네이티브 구현(`crates/core/`, `crates/desktop/`) 우선 반영
 2. 기존 Python 레거시 구현체(`legacy/python/`)는 기준 구현 및 백업 참조 목적으로 무결성 보존
 3. 기존 SQLite WAL DB 및 FTS5/Vault 바이너리 호환성 100% 엄격 준수
 
@@ -73,17 +73,12 @@ python -m py_compile "클립모드 매니저.py" "smartclipboard_app/bootstrap.p
 python -m unittest discover -s tests -v
 ```
 
-### Rust + Tauri 2 네이티브 에디션 검증
+### Rust + GPUI 네이티브 에디션 검증
 
 ```powershell
-# 1. Rust 단위/패리티/통합 테스트 (30건)
-cargo test --manifest-path src-tauri/Cargo.toml
-
-# 2. Rust Clippy 린터 점검 (0 warnings)
-cargo clippy --manifest-path src-tauri/Cargo.toml
-
-# 3. 프론트엔드 TypeScript & Vite 번들 검증
-npm run build
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
 ## 빌드
@@ -95,17 +90,17 @@ python legacy/python/scripts/build_legacy_payload.py --src legacy/python/smartcl
 pyinstaller --clean legacy/python/smartclipboard.spec
 ```
 
-### Native 에디션 (Tauri 2)
+### Native 에디션 (GPUI)
 
 ```powershell
-npm run tauri build
+cargo build --release -p smartclipboard-desktop
 ```
 
-결과: `src-tauri/target/release/smartclipboard-native.exe` 및 설치 프로그램
+결과: `target/release/smartclipboard-desktop.exe`
 
-## 2026-09-03 Rust + Tauri 2 Native Architecture Notes
+## Native Architecture Notes
 
-- `native/`에 완전한 Rust 코어 및 Tauri 2 + React 19 UI 셸이 구현되었습니다.
+- 2026-12-24에 UI를 Tauri 2 + React에서 GPUI로 교체했습니다. 코어는 `crates/core`, UI는 `crates/desktop`에 있습니다(`docs/gpui-ui-stack-design.md`).
 - 기존 SQLite WAL `clipboard_history_v6.db` 스키마와 100% 무변경 상호운용됩니다.
 - Windows 네이티브 `WM_CLIPBOARDUPDATE` 이벤트 리스너를 사용하여 폴링 없는 초저지연 클립보드 감시가 수행됩니다.
 - PBKDF2-HMAC-SHA256 (480,000 iter) 및 Fernet (AES-128-CBC + HMAC-SHA256) 암호화 레이어는 Python cryptography와 100% 크로스 복호화/암호화 호환성을 가집니다.

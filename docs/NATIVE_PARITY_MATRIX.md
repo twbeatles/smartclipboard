@@ -3,7 +3,7 @@
 이 문서는 기존 Python/PyQt6 구현(`smartclipboard_app`, `smartclipboard_core`)과 Rust + Tauri 2 네이티브 구현(`native/`) 간의 기능 동등성(Parity) 및 마일스톤별 검증 상태를 추적합니다.
 
 최종 갱신일: 2026-09-03  
-대상 버전: SmartClipboard Pro v10.9.0  
+대상 버전: SmartClipboard Pro v11.0.0  
 작업 브랜치: `feature/rust-tauri-migration`
 
 ---
@@ -146,3 +146,23 @@
 미검증: 실제 Tauri 앱에서의 미니 창 붙여넣기·트레이·창 닫기 동작은 수동 확인 필요.
 
 **CI 경량화 (2026-10-05)**: `ci.yml`을 main push/PR 한정 + 문서 변경 제외 + 동시 실행 취소로 줄이고, native 1잡 + legacy 1잡(Python 3.13, release-guard 포함)으로 통합. 매 push의 `cargo install cargo-audit`와 `tauri build`는 제거(릴리즈 워크플로가 빌드 담당). 의존성 감사는 필요 시 수동 `cargo audit`.
+
+---
+
+## 8. UI 스택 전환: Tauri/React → GPUI (2026-12-24)
+
+설계와 실측은 `docs/gpui-ui-stack-design.md` 참조. 위 1~7절의 `src-tauri/`, `src/`, `npm` 경로는 당시 기록이다. 현재 코어는 `crates/core`, UI는 `crates/desktop`에 있다.
+
+| 항목 | 내용 |
+|---|---|
+| 붙여넣기 버그 | `SendInput` 구조체 크기가 틀려(48바이트) `Alt+V` 붙여넣기와 `Ctrl+Shift+Z`가 항상 실패했다. 40바이트로 고치고 컴파일 시점에 크기를 검사한다 |
+| 이미지 복사 | 브라우저 클립보드 대신 `CF_DIB`로 직접 쓴다. 미니 창에서도 이미지를 붙여넣을 수 있다 |
+| 테마 | 5종 → 시스템 설정/밝게/어둡게. 저장된 `Light`는 밝게, `Dark`·`Purple`·`Midnight`는 어둡게, 기본값이던 `Ocean`은 시스템 설정으로 읽는다 |
+| 트레이 | 프라이버시·일시정지 항목에 체크 표시, 전환 상태를 설정에 저장 |
+| 사이드바 | 전체/고정/북마크/유형/컬렉션별 전체 개수 표시(`history_counts`) |
+| 메모리 | 트레이 대기 138.3MB → 21.9MB, 메인 창 표시 139.1MB → 24.2MB, 프로세스 8개 → 1개 |
+| `Alt+V` | 창 표시까지 중앙값 26.2ms → 6.6ms |
+| 누른 키와의 충돌 | `Ctrl+Shift+Z`를 누른 채 붙여넣으면 Shift가 섞이므로, Ctrl+V 전에 눌린 Shift/Alt/Win을 먼저 뗀다 |
+| 변환 | 클립보드를 DB보다 먼저 쓴다. 클립보드 쓰기에 실패하면 원본이 바뀌지 않는다 |
+| 업데이트 | 설치 뒤 새 버전을 자동으로 다시 실행하고(이전에는 안내만 하고 종료), 완료 알림에 버전을 표시한다 |
+| 새 DB의 색인 트리거 | 네이티브가 만든 DB의 `history_ad`/`history_au`가 일반 FTS5 표에 쓸 수 없는 `'delete'` 명령을 써서 모든 UPDATE/DELETE가 실패했다. Python과 같은 정의로 바꾸고, 잘못된 트리거는 DB를 열 때 교체한다(`drop_broken_triggers`) |

@@ -7,7 +7,7 @@ the v10.8 Release is caught before a tag is pushed:
   to ``smartclipboard.spec`` or at the repo root).
 - GUI-subsystem smoke checks using ``&`` + ``$LASTEXITCODE`` (the call
   operator does not wait for windowed exes, so the exit code is stale).
-- Version drift between Config, Cargo, package.json and tauri.conf.
+- Version drift between Config and Cargo.
 - Stale hard-coded paths in the manual ``package-smoke`` workflow.
 
 Standard library only: no Qt, no third-party packages.
@@ -16,7 +16,6 @@ Standard library only: no Qt, no third-party packages.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 from pathlib import Path
 from typing import Optional, Sequence
@@ -35,9 +34,7 @@ PAYLOAD_MANIFEST = (
     LEGACY_ROOT / "smartclipboard_app" / "legacy_main_payload.manifest.json"
 )
 CONFIG_FILE = LEGACY_ROOT / "smartclipboard_core" / "config.py"
-CARGO_FILE = REPO_ROOT / "src-tauri" / "Cargo.toml"
-PACKAGE_JSON = REPO_ROOT / "package.json"
-TAURI_CONF = REPO_ROOT / "src-tauri" / "tauri.conf.json"
+CARGO_FILE = REPO_ROOT / "Cargo.toml"
 RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
 PACKAGE_SMOKE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "package-smoke.yml"
 
@@ -104,27 +101,12 @@ def check_required_files(
     return None
 
 
-def check_versions(
-    config_version: str,
-    cargo_version: str,
-    npm_version: str,
-    tauri_version: str,
-) -> Optional[str]:
-    problems = []
+def check_versions(config_version: str, cargo_version: str) -> Optional[str]:
     if short_version(config_version) != short_version(cargo_version):
-        problems.append(
-            f"Config.VERSION {config_version!r} != Cargo version {cargo_version!r}"
+        return (
+            f"version drift: Config.VERSION {config_version!r} "
+            f"!= Cargo version {cargo_version!r}"
         )
-    if short_version(config_version) != short_version(npm_version):
-        problems.append(
-            f"Config.VERSION {config_version!r} != package.json {npm_version!r}"
-        )
-    if tauri_version.strip() != cargo_version.strip():
-        problems.append(
-            f"tauri.conf.json {tauri_version!r} != Cargo version {cargo_version!r}"
-        )
-    if problems:
-        return "version drift: " + "; ".join(problems)
     return None
 
 
@@ -132,11 +114,9 @@ def check_versions_from_tree() -> Optional[str]:
     try:
         config_version = read_config_version()
         cargo_version = read_cargo_version()
-        npm_version = json.loads(PACKAGE_JSON.read_text(encoding="utf-8"))["version"]
-        tauri_version = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["version"]
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError) as exc:
         return f"cannot read version sources: {exc}"
-    return check_versions(config_version, cargo_version, npm_version, tauri_version)
+    return check_versions(config_version, cargo_version)
 
 
 def check_release_workflow_smoke(

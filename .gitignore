@@ -93,13 +93,14 @@ build/**/localpycs/
 !smartclipboard_app/legacy_main_payload.marshal
 !smartclipboard_app/legacy_main_payload.manifest.json
 
-# --- Rust & Node (Native Edition) ---
+# --- Rust (Native Edition) ---
+/target/
+# Left over from the former Tauri build
 node_modules/
-dist/
 src-tauri/target/
 
 # Keep test fixtures
-!src-tauri/fixtures/*.db
+!crates/core/fixtures/*.db
 !legacy/python/tests/native_parity/fixtures/*.db
 
 
@@ -110,3 +111,7 @@ src-tauri/target/
 .specify/
 specs/
 
+# Impeccable working files (DESIGN.md, design.json and surfaces stay tracked)
+.impeccable/*
+!.impeccable/design.json
+!.impeccable/surfaces/

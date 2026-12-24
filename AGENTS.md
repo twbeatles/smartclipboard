@@ -2,17 +2,22 @@
 
 ## Repository layout
 
-- `src/` — React 19 + TypeScript frontend (`App.tsx`, `MiniApp.tsx`)
-- `src-tauri/` — Rust + Tauri 2 native backend (`src/`, `tests/`, `fixtures/`)
+Root Cargo workspace; build output is in `target/`.
+
+- `crates/core/` — `smartclipboard-core`: database, vault, clipboard, paste,
+  import/export, updater (`src/`, `tests/`, `fixtures/`). No UI dependency.
+- `crates/desktop/` — `smartclipboard-desktop`: the GPUI app
 - `legacy/python/` — Python/PyQt6 classic edition (reference implementation, parity spec)
-- `docs/` — `NATIVE_PARITY_MATRIX.md` (parity tracker, includes 2026-09-20 audit follow-up)
+- `docs/` — `NATIVE_PARITY_MATRIX.md` (parity tracker), `gpui-ui-stack-design.md`
+  (why and how the UI moved from Tauri to GPUI)
+- `PRODUCT.md`, `DESIGN.md` — product truth and design system for UI work
 - `PROJECT_AUDIT.md` — 2026-09-20 functional audit + remediation record
 
 `claude.md` still describes the Python tree at the repo root; the real
 locations are under `legacy/python/`. The native edition is the active
 development surface.
 
-## Native backend conventions
+## Core conventions
 
 - Single `Mutex<Connection>` in `database/connection.rs`; all DB access goes
   through `with_conn`. Never hold the guard across clipboard I/O.
@@ -26,29 +31,35 @@ development surface.
   FILE signature rebuild, pre-import backup attempt, single transaction.
 - Files use CRLF line endings; run `rustfmt --edition 2021` on touched files.
 
-## Native frontend conventions
+- Logic shared by UI entry points lives in `services.rs`; background changes
+  reach the UI as `AppEvent`s. Copying (text and images) goes through
+  `paste::copy_item`.
 
-- `App.tsx` owns state and orchestration; views live in `src/components/`
-  (`HistoryList`, `Preview`, `AppMenu`, `PaletteDialog`, `TrashDialog`,
-  `VaultDialog`), shared helpers in `src/lib/` (`tauri.ts`, `format.tsx`).
-- Secondary features (trash, vault, theme, collections, import/export,
-  update) stay behind the `⋯` menu; the main surface is search + list + preview.
-- `invoke` argument keys are camelCase (`deletedId`, `itemId`) — Tauri maps
-  them to the snake_case Rust parameters. Struct payloads (`filter`) keep
-  their serde field names.
-- Copy non-image rows through `history_copy` (shared write guard), never
-  `navigator.clipboard.writeText`. The mini window pastes via `history_paste`.
-- The list reloads on the `history_changed` event; closing the main window
-  hides it to the tray, and the mini window hides on blur.
-- Palette actions declare an `effect` (`replace` / `copy` / `view`); only
-  `replace` writes back to the history row.
+## Desktop UI conventions
+
+- `shell.rs` owns hotkeys, tray and windows and handles every `Command`;
+  `main_window.rs` + `main_window/preview.rs`, `mini.rs`, `trash.rs`,
+  `transform.rs`, `vault.rs` are the views; `widgets.rs`, `theme.rs` and
+  `format.rs` are shared.
+- Never call `ShowWindow`/`SetForegroundWindow`-style functions inside a GPUI
+  update: they dispatch messages re-entrantly and GPUI drops them. Use
+  `native_call` in `mini.rs`, or call from an async context.
+- Database, file and network work runs through `jobs::run`, not on the UI thread.
+- Plain dialogs return `false` from `on_ok`, or Enter in an input closes them.
+- Closing the main window frees it; the mini window is reused and hidden.
+- Colors come from `Palette`. Red is only for the selected sticker and
+  destructive actions.
+- GPUI and gpui-kit break APIs often: versions are pinned, upgrade deliberately.
+- UI tests that press transform or copy buttons write the real clipboard.
+- Test new databases too: the fixture in `crates/core/fixtures` was created by the
+  Python edition and hides mistakes in `init_schema`.
 
 ## Verification (needs network for first fetch)
 
 ```powershell
-cargo test --manifest-path src-tauri/Cargo.toml
-cargo clippy --manifest-path src-tauri/Cargo.toml
-npm run build
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
 `PROJECT_AUDIT.md` §3 lists what could not be verified in an offline sandbox.

@@ -28,22 +28,16 @@ class ShortVersionTests(unittest.TestCase):
 
 class VersionConsistencyTests(unittest.TestCase):
     def test_short_tag_form_matches_full(self) -> None:
-        self.assertIsNone(check_versions("10.8", "10.8.0", "10.8.0", "10.8.0"))
+        self.assertIsNone(check_versions("10.8", "10.8.0"))
 
     def test_exact_match_passes(self) -> None:
-        self.assertIsNone(check_versions("10.8", "10.8", "10.8", "10.8"))
+        self.assertIsNone(check_versions("10.8", "10.8"))
 
     def test_config_cargo_drift_detected(self) -> None:
-        error = check_versions("10.8", "10.9.0", "10.8.0", "10.9.0")
+        error = check_versions("10.8", "10.9.0")
         self.assertIsNotNone(error)
         assert error is not None
         self.assertIn("Cargo", error)
-
-    def test_tauri_must_match_cargo_exactly(self) -> None:
-        error = check_versions("10.8", "10.8.0", "10.8.0", "10.8")
-        self.assertIsNotNone(error)
-        assert error is not None
-        self.assertIn("tauri", error)
 
 
 class IconCheckTests(unittest.TestCase):

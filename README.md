@@ -1,42 +1,49 @@
 # 📋 SmartClipboard Pro
 
 > Windows용 고급 클립보드 매니저 — 복사한 모든 것을 저장하고, 검색하고, 활용하세요.  
-> **Python/PyQt6 클래식 에디션**과 초경량 **Rust + Tauri 2 네이티브 에디션**을 모두 지원합니다.
+> **Python/PyQt6 클래식 에디션**과 초경량 **Rust + GPUI 네이티브 에디션**을 모두 지원합니다.
 
-![Version](https://img.shields.io/badge/version-10.9-blue)
+![Version](https://img.shields.io/badge/version-11.0.0-blue)
 ![Rust](https://img.shields.io/badge/rust-1.85+-orange)
-![Tauri](https://img.shields.io/badge/tauri-2.0+-blueviolet)
-![React](https://img.shields.io/badge/react-19-61dafb)
+![GPUI](https://img.shields.io/badge/UI-GPUI-blueviolet)
 ![Python](https://img.shields.io/badge/python-3.10+-green)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightgrey)
 ![License](https://img.shields.io/badge/license-MIT-orange)
 
 ---
 
-## 🦀 Rust + Tauri 2 네이티브 에디션 (Native Edition)
+## 🦀 Rust + GPUI 네이티브 에디션 (Native Edition)
 
-SmartClipboard Pro는 기존 Python 구현의 모든 데이터와 기능을 100% 보존하면서 메모리 사용량과 반응 속도를 극대화한 **Rust + Tauri 2 네이티브 코어**를 탑재하고 있습니다.
+기존 Python 구현의 데이터를 그대로 쓰는 Windows 네이티브 앱입니다. 화면은 [GPUI](https://github.com/zed-industries/gpui)로 직접 그리므로 WebView2(Chromium)를 띄우지 않습니다.
 
-- **OS 네이티브 이벤트 리스너**: `WM_CLIPBOARDUPDATE` 기반으로 폴링 없이 즉각 반응하며 유휴 시 CPU 0% 유지
-- **100% DB 바이너리 호환**: 기존 SQLite WAL DB(`clipboard_history_v6.db`)와 FTS5 전문 검색 트리거, PBKDF2 (480,000 iter) + Fernet 보안 보관함 데이터 무변경 완벽 연동
-- **간결한 단일 화면 UI**: 검색창 + 유형 필터 + 목록/미리보기 한 화면, 보조 기능(휴지통·보관함·테마·컬렉션·내보내기/가져오기·업데이트)은 `⋯` 메뉴로 정리. React 19 + TypeScript Strict + Tailwind CSS 5종 테마(다크, 라이트, 오션, 퍼플, 미드나잇) 및 플로팅 미니 윈도우
-- **기능 동등성 검증**: 총 47건의 Rust 네이티브 테스트(회귀 17건 포함)와 230건의 Python 크로스 회귀 테스트 100% 통과 ([NATIVE_PARITY_MATRIX.md](docs/NATIVE_PARITY_MATRIX.md))
+- **가벼운 상주**: 트레이 대기 중 전용 메모리 약 22MB, 프로세스 1개
+- **OS 네이티브 이벤트 리스너**: `WM_CLIPBOARDUPDATE` 기반으로 폴링 없이 반응
+- **DB 호환**: 기존 SQLite WAL DB(`clipboard_history_v6.db`), FTS5 검색, PBKDF2 (480,000 iter) + Fernet 보안 보관함을 변환 없이 사용
+- **화면 구성**: 유형·컬렉션 옆줄 + 날짜별 목록 + 미리보기. 항목마다 유형 이름표가 붙고, 고른 항목의 이름표만 빨간색으로 바뀝니다. 밝게·어둡게·시스템 설정을 지원합니다.
+
+### 성능 (v10.9 Tauri → v11 GPUI)
+
+| 항목 | v10.9 (Tauri/WebView2) | v11 (GPUI) | 차이 |
+|---|---|---|---|
+| 트레이 대기 메모리 | 138.3MB | **21.9MB** | 84% 감소 |
+| 메인 창 표시 중 메모리 | 139.1MB | **24.2MB** | 83% 감소 |
+| 트레이 대기 프로세스 | 8개 | **1개** | |
+| `Alt+V` → 미니 창 표시 (중앙값) | 26.2ms | **6.6ms** | 약 4배 빠름 |
+| 실행 파일 크기 | **17.2MB** | 33.2MB | 약 2배 커짐 |
+
+Windows 11 PC 한 대에서 기록 190개인 같은 DB로 쟀습니다. 메모리는 전용 작업 집합 합계이며 GPU 메모리는 포함하지 않습니다. 측정 방법은 [docs/gpui-ui-stack-design.md](docs/gpui-ui-stack-design.md#실측-결과)에 있습니다.
 
 ### 네이티브 에디션 빌드 및 실행
 
 ```powershell
-# 프론트엔드 의존성 설치 및 빌드
-npm install
-npm run build
+# 개발 실행
+cargo run -p smartclipboard-desktop
 
-# Tauri 네이티브 테스트 실행 (47건)
-cargo test --manifest-path src-tauri/Cargo.toml
+# 테스트
+cargo test
 
-# 네이티브 개발 모드 실행
-npm run tauri dev
-
-# 릴리즈 실행 파일 빌드
-npm run tauri build
+# 릴리즈 실행 파일 빌드 (target/release/smartclipboard-desktop.exe)
+cargo build --release -p smartclipboard-desktop
 ```
 
 ---
@@ -110,15 +117,15 @@ npm run tauri build
 ### 🚀 자동 업데이트 (GitHub Releases)
 
 - Ed25519 디지털 서명과 SHA-256 해시 검증 기반의 안전한 자동 업데이트
-- 앱 시작 시 이전 업데이트 결과를 확인하고, `⋯` 메뉴의 **업데이트 확인**으로 서명 검증 → 다운로드 → 설치/재시작 진행
+- 앱 시작 시 이전 업데이트 결과를 확인하고, 메뉴의 **업데이트 확인**으로 서명 검증 → 다운로드 → 설치/재시작 진행
 - 업데이트 적용 시 이전 버전 자동 백업 및 문제 발생 시 안전한 자동 롤백 지원
 
 ### 🎨 UI/UX
 
-- 한 줄 목록 + 미리보기(이미지 미리보기·메모·컬렉션 지정), 더블클릭/호버 버튼으로 즉시 복사
-- 5가지 테마: 🌙 다크 · ☀️ 라이트 · 🌊 오션 · 💜 퍼플 · 🌌 미드나잇
+- 한 줄 목록 + 미리보기(이미지 미리보기·메모·컬렉션 지정), 더블클릭 또는 `Enter`로 즉시 복사
+- 화면 모드: 시스템 설정 · 밝게 · 어둡게 (클래식 에디션은 기존 5가지 테마)
 - 플로팅 미니 창(`Alt+V`): 검색 후 `Enter`로 이전 창에 바로 붙여넣기, 포커스를 잃으면 자동으로 닫힘
-- 시스템 트레이 상주: 창 닫기는 트레이로 숨김, 트레이 좌클릭으로 다시 열기, 토스트 알림
+- 시스템 트레이 상주: 창을 닫아도 트레이에서 계속 수집, 트레이 좌클릭으로 다시 열기, 토스트 알림
 - 통계 대시보드
 
 ---
@@ -129,7 +136,7 @@ npm run tauri build
 |------|---------|
 | OS | Windows 10 / 11 |
 | 메모리 | 50MB 이상 |
-| Native 실행 | WebView2 런타임 (Windows 10/11 기본 내장) |
+| Native 실행 | Direct3D 11을 지원하는 그래픽 (별도 런타임 불필요) |
 | Python (소스 실행 시) | 3.10 이상 |
 
 ---
@@ -144,8 +151,7 @@ npm run tauri build
 ### 방법 2: Native 에디션 소스 실행
 
 ```powershell
-npm install
-npm run tauri dev
+cargo run --release -p smartclipboard-desktop
 ```
 
 ### 방법 3: Python 클래식 에디션 (Legacy)
@@ -163,21 +169,20 @@ python "legacy/python/클립모드 매니저.py"
 
 | 단축키 | 기능 |
 |--------|------|
-| `Ctrl+Shift+V` | 메인 창 표시 |
 | `Alt+V` | 미니 창 토글 |
 | `Ctrl+Shift+Z` | 가장 최근 복사 항목 즉시 붙여넣기 |
+| `Ctrl+Shift+V` | 메인 창 표시 (클래식 에디션만) |
 
 ### 앱 내 단축키
 
 | 단축키 | 기능 |
 |--------|------|
 | `Ctrl+F` | 검색창 포커스 |
-| `Ctrl+C` | 선택 항목 복사 |
-| `Ctrl+P` | 고정/해제 토글 |
-| `Alt+A` | 선택 항목 작업 실행 |
-| `Enter` | 복사 후 붙여넣기 |
-| `Delete` | 선택 항목 삭제 |
-| `Escape` | 창 숨기기 |
+| `↑` `↓` | 항목 이동 (검색창에서도 동작) |
+| `Enter` | 메인 창: 복사 / 미니 창: 이전 창에 붙여넣기 |
+| `Alt+A` | 선택 항목 변환 |
+| `Delete` | 선택 항목을 휴지통으로 |
+| `Escape` | 메인 창: 검색어 지우기 / 미니 창: 닫기 |
 
 ---
 
