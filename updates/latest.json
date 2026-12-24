@@ -1,10 +1,10 @@
 {
   "payload": {
-    "artifact_url": "https://github.com/twbeatles/smartclipboard/releases/download/v10.9/SmartClipboard-v10.9.exe",
-    "expires_at": "2027-10-21T06:39:26Z",
-    "sha256": "daf549a65cdd38c6827df1e3340a5148dfc02c373ac03e889f2d78e545a1664f",
-    "size": 40471299,
-    "version": "10.9"
+    "artifact_url": "https://github.com/twbeatles/smartclipboard/releases/download/v11.0.0/SmartClipboard-v11.0.0.exe",
+    "expires_at": "2027-12-24T02:45:23Z",
+    "sha256": "5060055ffd27cdee1539332ce3566803e9c768251e093a660c5404412ef573ec",
+    "size": 41265970,
+    "version": "11.0.0"
   },
-  "signature": "nn7BxviI1zfJhPxaADToZZI5gv4MqoZSazy2iWmkicSw5v3sVRqfNcI+RM6cH4haurXbYJerg7vTYHKj+DNRCg=="
+  "signature": "TcV1RW8dHUSOYY5lVGJWmo3rc7loVajZ/STX6KJG834UcIFGMM3QZiWElZU5bz2RRQjiGoMjN7dEnnyaLdRKCw=="
 }
