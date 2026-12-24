@@ -482,15 +482,24 @@ impl MainView {
     }
 
     fn fetch_title(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
-        let message = match services::fetch_title(&self.state, &self.events, id) {
-            Ok(true) => "페이지 제목을 가져오는 중입니다.",
-            Ok(false) => "이 항목에는 주소가 없습니다.",
-            Err(e) => {
-                tracing::error!("Title fetch failed: {:?}", e);
-                "페이지 제목을 가져오지 못했습니다."
-            }
-        };
-        toast(message, window, cx);
+        let events = self.events.clone();
+        jobs::run(
+            &self.state,
+            window,
+            cx,
+            move |state| services::fetch_title(state, &events, id),
+            |_, result, window, cx| {
+                let message = match result {
+                    Ok(true) => "페이지 제목을 가져오는 중입니다.",
+                    Ok(false) => "이 항목에는 주소가 없습니다.",
+                    Err(e) => {
+                        tracing::error!("Title fetch failed: {:?}", e);
+                        "페이지 제목을 가져오지 못했습니다."
+                    }
+                };
+                toast(message, window, cx);
+            },
+        );
     }
 
     fn open_transform(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -754,19 +763,23 @@ impl MainView {
         }
         self.update_busy = true;
         toast("업데이트를 설치하는 중입니다.", window, cx);
+        let commands = self.commands.clone();
         jobs::run(
             &self.state,
             window,
             cx,
-            move |_| updates::apply(&staged_path),
+            move |_| {
+                updates::apply(&staged_path)?;
+                // Sent from here: the installer now waits for this process to
+                // exit, even if the window was closed in the meantime.
+                let _ = commands.try_send(Command::Quit);
+                Ok(())
+            },
             |this, result, window, cx| {
                 this.update_busy = false;
-                match result {
-                    Ok(_) => this.send(Command::Quit),
-                    Err(e) => {
-                        tracing::error!("Update failed: {:?}", e);
-                        toast("업데이트를 설치하지 못했습니다.", window, cx);
-                    }
+                if let Err(e) = result {
+                    tracing::error!("Update failed: {:?}", e);
+                    toast("업데이트를 설치하지 못했습니다.", window, cx);
                 }
             },
         );

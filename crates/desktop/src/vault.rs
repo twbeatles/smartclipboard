@@ -32,7 +32,9 @@ struct VaultView {
 
 impl Drop for VaultView {
     fn drop(&mut self) {
-        self.state.vault.lock();
+        // Adding or copying holds the key while it waits for the database.
+        let state = self.state.clone();
+        std::thread::spawn(move || state.vault.lock());
     }
 }
 
