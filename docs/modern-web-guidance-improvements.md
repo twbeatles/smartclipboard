@@ -1,5 +1,7 @@
 # Modern Web Guidance 적용 기록 (2026-12-17)
 
+> 이 문서가 다루는 React UI는 2026-12-24에 GPUI로 교체되며 제거됐습니다. 기록으로만 남깁니다.
+
 범위: `src/` + `index.html` (Tauri 웹뷰. `legacy/` 파이썬 구현은 범위 밖).
 기준: `modern-web-guidance` 스킬(`legacy-scan src --json` + 가이드 원문).
 스캔 6건 → 재스캔 0건.

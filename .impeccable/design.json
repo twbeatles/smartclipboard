@@ -1,0 +1,544 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-24T01:44:07Z",
+  "title": "Design System: SmartClipboard Pro",
+  "extensions": {
+    "note": "이 앱은 웹이 아니라 Rust + GPUI로 그린다. components의 HTML/CSS는 GPUI 모습을 보여 주는 예시이며 배포 코드가 아니다. tonalRamp도 표시용으로 합성한 값이고 앱은 canonical 값만 쓴다.",
+    "colorMeta": {
+      "label-blue": {
+        "role": "primary",
+        "displayName": "견출지 파랑",
+        "canonical": "#1f55c4",
+        "tonalRamp": [
+          "#000729",
+          "#062057",
+          "#163c89",
+          "#285abe",
+          "#497de5",
+          "#76a4fa",
+          "#adcaff",
+          "#e6efff"
+        ]
+      },
+      "label-blue-solid": {
+        "role": "primary",
+        "displayName": "채운 파랑",
+        "canonical": "#1f55c4",
+        "tonalRamp": [
+          "#000729",
+          "#062057",
+          "#163c89",
+          "#285abe",
+          "#497de5",
+          "#76a4fa",
+          "#adcaff",
+          "#e6efff"
+        ]
+      },
+      "on-solid": {
+        "role": "neutral",
+        "displayName": "면 위 글자",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "selection-red": {
+        "role": "secondary",
+        "displayName": "고른 빨강",
+        "canonical": "#d8322f",
+        "tonalRamp": [
+          "#220000",
+          "#4e0002",
+          "#7f050c",
+          "#b31b1d",
+          "#db4840",
+          "#f57c70",
+          "#feb3aa",
+          "#ffe9e6"
+        ]
+      },
+      "selection-red-text": {
+        "role": "secondary",
+        "displayName": "빨강 글자",
+        "canonical": "#b9211e",
+        "tonalRamp": [
+          "#220000",
+          "#4d0102",
+          "#7b1311",
+          "#ad2822",
+          "#d54f44",
+          "#f08073",
+          "#fdb4aa",
+          "#ffe9e6"
+        ]
+      },
+      "selection-red-solid": {
+        "role": "secondary",
+        "displayName": "채운 빨강",
+        "canonical": "#d8322f",
+        "tonalRamp": [
+          "#220000",
+          "#4e0002",
+          "#7f050c",
+          "#b31b1d",
+          "#db4840",
+          "#f57c70",
+          "#feb3aa",
+          "#ffe9e6"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "종이",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "pale-blue": {
+        "role": "neutral",
+        "displayName": "옅은 파랑",
+        "canonical": "#e7edf8",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#23252a",
+          "#3f4249",
+          "#5d616a",
+          "#7e828b",
+          "#a1a5ad",
+          "#c6c9cf",
+          "#eceef3"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "잉크",
+        "canonical": "#14203a",
+        "tonalRamp": [
+          "#070b14",
+          "#1e2534",
+          "#374257",
+          "#53617d",
+          "#7482a0",
+          "#99a5be",
+          "#bfc9dd",
+          "#e7effd"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "흐린 잉크",
+        "canonical": "#4b5a78",
+        "tonalRamp": [
+          "#070b14",
+          "#1e2534",
+          "#374257",
+          "#53617d",
+          "#7483a0",
+          "#99a5be",
+          "#bfc9dd",
+          "#e7effd"
+        ]
+      },
+      "rule-line": {
+        "role": "neutral",
+        "displayName": "괘선",
+        "canonical": "#cdd8ee",
+        "tonalRamp": [
+          "#080b11",
+          "#20252e",
+          "#3c424f",
+          "#596173",
+          "#798395",
+          "#9da5b5",
+          "#c3c9d6",
+          "#eaeff8"
+        ]
+      },
+      "dark-label-blue": {
+        "role": "primary",
+        "displayName": "견출지 파랑 (어두운 모드)",
+        "canonical": "#8db0ff",
+        "tonalRamp": [
+          "#03091f",
+          "#152346",
+          "#2b3f71",
+          "#435ea0",
+          "#6280c4",
+          "#8aa4de",
+          "#b4c9f7",
+          "#e7efff"
+        ]
+      },
+      "dark-label-blue-solid": {
+        "role": "primary",
+        "displayName": "채운 파랑 (어두운 모드)",
+        "canonical": "#2f66d6",
+        "tonalRamp": [
+          "#000729",
+          "#062056",
+          "#163c88",
+          "#295abe",
+          "#497de5",
+          "#76a4fa",
+          "#adcafe",
+          "#e6efff"
+        ]
+      },
+      "dark-on-solid": {
+        "role": "neutral",
+        "displayName": "면 위 글자 (어두운 모드)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "dark-selection-red": {
+        "role": "secondary",
+        "displayName": "고른 빨강 (어두운 모드)",
+        "canonical": "#f0524a",
+        "tonalRamp": [
+          "#220000",
+          "#4e0002",
+          "#7e0c10",
+          "#b02121",
+          "#d94b44",
+          "#f27e73",
+          "#ffb3a9",
+          "#fee9e6"
+        ]
+      },
+      "dark-selection-red-text": {
+        "role": "secondary",
+        "displayName": "빨강 글자 (어두운 모드)",
+        "canonical": "#ff8a82",
+        "tonalRamp": [
+          "#1e0101",
+          "#450f0f",
+          "#702523",
+          "#9e3d39",
+          "#c45f59",
+          "#e08a83",
+          "#fab5ae",
+          "#fee9e6"
+        ]
+      },
+      "dark-selection-red-solid": {
+        "role": "secondary",
+        "displayName": "채운 빨강 (어두운 모드)",
+        "canonical": "#c93430",
+        "tonalRamp": [
+          "#220000",
+          "#4d0104",
+          "#7b1313",
+          "#ad2825",
+          "#d54f47",
+          "#ef8075",
+          "#fdb4ab",
+          "#ffe9e6"
+        ]
+      },
+      "dark-paper": {
+        "role": "neutral",
+        "displayName": "종이 (어두운 모드)",
+        "canonical": "#101828",
+        "tonalRamp": [
+          "#080b11",
+          "#20252f",
+          "#3b4250",
+          "#586173",
+          "#798396",
+          "#9da5b5",
+          "#c3c9d6",
+          "#eaeff8"
+        ]
+      },
+      "dark-pale-blue": {
+        "role": "neutral",
+        "displayName": "옅은 파랑 (어두운 모드)",
+        "canonical": "#1b2740",
+        "tonalRamp": [
+          "#070b14",
+          "#1e2533",
+          "#384256",
+          "#54617c",
+          "#75839e",
+          "#99a5bd",
+          "#c0c9dc",
+          "#e8effc"
+        ]
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "잉크 (어두운 모드)",
+        "canonical": "#e8eefa",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#23252a",
+          "#3f4249",
+          "#5d616b",
+          "#7e828c",
+          "#a1a5ad",
+          "#c6c9d0",
+          "#eceef3"
+        ]
+      },
+      "dark-ink-muted": {
+        "role": "neutral",
+        "displayName": "흐린 잉크 (어두운 모드)",
+        "canonical": "#a3b3d0",
+        "tonalRamp": [
+          "#070b13",
+          "#1e2532",
+          "#384254",
+          "#556279",
+          "#75839c",
+          "#9aa6bb",
+          "#c0cadb",
+          "#e8effb"
+        ]
+      },
+      "dark-rule-line": {
+        "role": "neutral",
+        "displayName": "괘선 (어두운 모드)",
+        "canonical": "#32425f",
+        "tonalRamp": [
+          "#060b14",
+          "#1d2534",
+          "#364258",
+          "#52627e",
+          "#7283a1",
+          "#97a6bf",
+          "#becade",
+          "#e7effe"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "미리보기의 링크 제목."
+      },
+      "reading": {
+        "displayName": "Reading",
+        "purpose": "미리보기 본문."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "행 요약, 옆줄, 버튼, 대화상자."
+      },
+      "body-strong": {
+        "displayName": "Body strong",
+        "purpose": "앱 이름, 빈 목록 제목, 변환 묶음 제목."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "코드와 색상 미리보기."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "시각, 개수, 태그, 단축키 안내."
+      },
+      "group-label": {
+        "displayName": "Group label",
+        "purpose": "날짜 묶음과 옆줄 묶음 제목."
+      },
+      "sticker": {
+        "displayName": "Sticker",
+        "purpose": "이름표 글자."
+      }
+    },
+    "shadows": [
+      {
+        "name": "dialog",
+        "value": "0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1)",
+        "purpose": "gpui-component 1.1.0 기본값. 대화상자."
+      },
+      {
+        "name": "menu",
+        "value": "0 4px 3px -1px rgba(0,0,0,0.1), 0 2px 2px -2px rgba(0,0,0,0.1)",
+        "purpose": "gpui-component 1.1.0 기본값. 드롭다운 메뉴. 1px 고리가 따로 붙는다."
+      },
+      {
+        "name": "toast",
+        "value": "0 10px 7.5px -3px rgba(0,0,0,0.1), 0 4px 3px -4px rgba(0,0,0,0.1)",
+        "purpose": "gpui-component 1.1.0 기본값. 알림."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 3px rgba(31,85,196,0.5)",
+        "purpose": "gpui-component 1.1.0 기본값. 버튼과 입력칸의 포커스 고리. 어두운 모드는 #8db0ff 50%."
+      }
+    ],
+    "motion": [
+      {
+        "name": "dialog",
+        "value": "250ms cubic-bezier(0.333, 0.72, 0.667, 1)",
+        "purpose": "gpui-component 1.1.0 기본값. 대화상자 나타남과 사라짐."
+      },
+      {
+        "name": "toast-enter",
+        "value": "400ms cubic-bezier(0.25, 0.1, 0.25, 1)",
+        "purpose": "gpui-component 1.1.0 기본값. 알림 나타남."
+      },
+      {
+        "name": "toast-exit",
+        "value": "200ms cubic-bezier(0.25, 0.1, 0.25, 1)",
+        "purpose": "gpui-component 1.1.0 기본값. 알림 사라짐."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "이름표",
+      "kind": "custom",
+      "refersTo": "sticker",
+      "description": "GPUI 모습을 옮긴 HTML 예시. 모든 기록 행 앞의 유형 표시. 고르면 빨강으로 바뀐다.",
+      "html": "<span class=\"ds-sticker\">텍스트</span> <span class=\"ds-sticker ds-sticker-selected\">텍스트</span>",
+      "css": ".ds-sticker{display:inline-flex;flex:none;align-items:center;justify-content:center;box-sizing:border-box;width:50px;height:22px;border:1.5px solid #1f55c4;border-radius:5px;background:#ffffff;color:#1f55c4;font-family:'Malgun Gothic',sans-serif;font-size:12px;font-weight:500;}.ds-sticker-selected{border-color:#d8322f;color:#b9211e;}"
+    },
+    {
+      "name": "기록 행",
+      "kind": "custom",
+      "refersTo": "history-row",
+      "description": "GPUI 모습을 옮긴 HTML 예시. 이름표, 요약, 상대 시각이 있는 40px 행. 아래 행이 고른 상태다.",
+      "html": "<div class=\"ds-list\"><div class=\"ds-row\" tabindex=\"0\"><span class=\"ds-sticker\">링크</span><span class=\"ds-sum\">GPUI: Rust로 만드는 데스크톱 UI</span><span class=\"ds-time\">37분 전</span></div><div class=\"ds-row ds-row-selected\" tabindex=\"0\"><span class=\"ds-sticker ds-sticker-selected\">텍스트</span><span class=\"ds-sum\">회의는 목요일 오후 3시로 옮겼습니다.</span><span class=\"ds-time\">33분 전</span></div></div>",
+      "css": ".ds-sticker{display:inline-flex;flex:none;align-items:center;justify-content:center;box-sizing:border-box;width:50px;height:22px;border:1.5px solid #1f55c4;border-radius:5px;background:#ffffff;color:#1f55c4;font-family:'Malgun Gothic',sans-serif;font-size:12px;font-weight:500;}.ds-sticker-selected{border-color:#d8322f;color:#b9211e;}.ds-list{width:368px;background:#ffffff;}.ds-row{display:flex;align-items:center;gap:10px;box-sizing:border-box;height:40px;padding:0 6px;border:2px solid transparent;border-radius:6px;color:#14203a;font-family:'Malgun Gothic',sans-serif;font-size:13px;}.ds-row:hover{background:rgba(231,237,248,.5);}.ds-row-selected,.ds-row-selected:hover,.ds-row:active{background:#e7edf8;}.ds-row:focus-visible{outline:none;border-color:#1f55c4;}.ds-sum{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}.ds-time{flex:none;font-size:12px;color:#4b5a78;}"
+    },
+    {
+      "name": "옆줄 항목",
+      "kind": "nav",
+      "refersTo": "sidebar-entry",
+      "description": "GPUI 모습을 옮긴 HTML 예시. 유형과 컬렉션 필터. 켜진 항목은 채운 파랑이다.",
+      "html": "<nav class=\"ds-nav\"><button class=\"ds-entry ds-entry-active\"><span>전체</span><span class=\"ds-count\">190</span></button><button class=\"ds-entry\"><span>고정</span><span class=\"ds-count\">2</span></button></nav>",
+      "css": ".ds-nav{box-sizing:border-box;width:156px;padding:10px 8px;background:#e7edf8;}.ds-entry{display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;height:30px;padding:0 8px;border:2px solid transparent;border-radius:6px;background:transparent;color:#14203a;font-family:'Malgun Gothic',sans-serif;font-size:13px;}.ds-entry:hover,.ds-entry:active{background:rgba(205,216,238,.6);}.ds-entry:focus-visible{outline:none;border-color:#1f55c4;}.ds-count{font-size:12px;color:#4b5a78;}.ds-entry-active,.ds-entry-active:hover{background:#1f55c4;color:#ffffff;}.ds-entry-active .ds-count{color:#ffffff;}.ds-entry-active:focus-visible{border-color:#14203a;}"
+    },
+    {
+      "name": "주 버튼",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "GPUI 모습을 옮긴 HTML 예시. 화면의 가장 중요한 동작. 미리보기의 복사.",
+      "html": "<button class=\"ds-primary\">복사</button>",
+      "css": ".ds-primary{height:28px;padding:0 9.4px;border:1px solid transparent;background:#1f55c4;color:#ffffff;box-sizing:border-box;border-radius:6px;font-family:'Malgun Gothic',sans-serif;font-size:13px;}.ds-primary:hover{background:rgba(31,85,196,.9);}.ds-primary:active{background:rgba(31,85,196,.8);}.ds-primary:focus-visible{outline:none;border-color:#1f55c4;box-shadow:0 0 0 3px rgba(31,85,196,.5);}"
+    },
+    {
+      "name": "외곽선 버튼",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "GPUI 모습을 옮긴 HTML 예시. 고정, 변환, 복원, 취소 같은 보조 동작.",
+      "html": "<button class=\"ds-outline\">변환</button>",
+      "css": ".ds-outline{height:28px;padding:0 9.4px;border:1px solid #cdd8ee;background:#ffffff;color:#14203a;box-sizing:border-box;border-radius:6px;font-family:'Malgun Gothic',sans-serif;font-size:13px;}.ds-outline:hover{background:rgba(205,216,238,.5);}.ds-outline:active{background:rgba(205,216,238,.7);}.ds-outline:focus-visible{outline:none;border-color:#1f55c4;box-shadow:0 0 0 3px rgba(31,85,196,.5);}"
+    },
+    {
+      "name": "위험 버튼",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "GPUI 모습을 옮긴 HTML 예시. 되돌릴 수 없는 일의 확인 창에만 쓴다.",
+      "html": "<button class=\"ds-danger\">영구 삭제</button>",
+      "css": ".ds-danger{height:30px;padding:0 9.4px;border:1px solid transparent;background:#d8322f;color:#ffffff;box-sizing:border-box;border-radius:6px;font-family:'Malgun Gothic',sans-serif;font-size:13px;}.ds-danger:hover{background:#cc2926;}.ds-danger:active{background:#ba2623;}.ds-danger:focus-visible{outline:none;border-color:#1f55c4;box-shadow:0 0 0 3px rgba(31,85,196,.5);}"
+    },
+    {
+      "name": "입력칸",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "GPUI 모습을 옮긴 HTML 예시. 메모, 보관함 비밀번호 등 한 줄 입력.",
+      "html": "<input class=\"ds-input\" placeholder=\"메모 추가\" aria-label=\"메모\">",
+      "css": ".ds-input{width:258px;height:30px;padding:0 11px;border:1px solid #cdd8ee;background:#ffffff;color:#14203a;box-sizing:border-box;border-radius:6px;font-family:'Malgun Gothic',sans-serif;font-size:13px;}.ds-input::placeholder{color:#4b5a78;}.ds-input:focus-visible{outline:none;border-color:#1f55c4;box-shadow:0 0 0 3px rgba(31,85,196,.5);}"
+    },
+    {
+      "name": "수집 상태",
+      "kind": "custom",
+      "description": "GPUI 모습을 옮긴 HTML 예시. 채운 점은 수집 중, 빈 점은 멈춤이다.",
+      "html": "<span class=\"ds-capture\"><i class=\"ds-dot ds-dot-on\"></i>수집 중</span> <span class=\"ds-capture\"><i class=\"ds-dot\"></i>일시정지</span>",
+      "css": ".ds-capture{display:inline-flex;align-items:center;gap:6px;margin-right:14px;color:#14203a;font-family:'Malgun Gothic',sans-serif;font-size:13px;}.ds-dot{box-sizing:border-box;width:8px;height:8px;border:1.5px solid #1f55c4;border-radius:50%;}.ds-dot-on{background:#1f55c4;}"
+    },
+    {
+      "name": "이름표와 행 (어두운 모드)",
+      "kind": "custom",
+      "refersTo": "history-row-selected",
+      "description": "GPUI 모습을 옮긴 HTML 예시. 짙은 남색 바탕에서 같은 규칙을 쓴 모습.",
+      "html": "<div class=\"ds-dark\"><div class=\"ds-drow\"><span class=\"ds-dstk\">링크</span>GPUI: Rust로 만드는 데스크톱 UI</div><div class=\"ds-drow ds-drow-on\"><span class=\"ds-dstk ds-dstk-on\">텍스트</span>회의는 목요일 오후 3시로 옮겼습니다.</div></div>",
+      "css": ".ds-dark{width:368px;padding:6px;background:#101828;}.ds-drow{display:flex;align-items:center;gap:10px;height:40px;padding:0 8px;border-radius:6px;color:#e8eefa;font-family:'Malgun Gothic',sans-serif;font-size:13px;}.ds-drow:hover{background:rgba(27,39,64,.5);}.ds-drow-on,.ds-drow-on:hover{background:#1b2740;}.ds-dstk{display:inline-flex;flex:none;align-items:center;justify-content:center;box-sizing:border-box;width:50px;height:22px;border:1.5px solid #8db0ff;border-radius:5px;background:#101828;color:#8db0ff;font-size:12px;font-weight:500;}.ds-dstk-on{border-color:#f0524a;color:#ff8a82;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "견출지",
+    "overview": "복사한 것마다 이름표가 붙어 있다. 흰 종이에 파란 테두리를 두른 문구점 견출지가 이 앱의 형태를 정한다. 목록의 모든 행은 폭이 같은 이름표로 시작하고, 그 이름표에 텍스트·링크·이미지·코드·색상·파일이 글자로 적힌다. 행을 고르면 이름표가 파랑에서 빨강으로 바뀐다. 이 변화가 앱의 서명이다.\n\n나머지는 조용하다. 바탕은 흰색, 옆줄과 고른 행은 옅은 파랑, 구역은 가는 선으로 나눈다. 장식 대신 복사한 내용이 먼저 읽힌다. 어두운 모드는 짙은 남색 바탕에서 같은 역할과 규칙을 그대로 쓴다. 기본 설정은 Windows의 밝기를 따르는 \"시스템 설정\"이고, 사용자가 \"밝게\"나 \"어둡게\"로 고정할 수 있다.\n\n이 앱은 Rust와 GPUI로 그리는 Windows 네이티브 앱이다. 값의 원본은 `crates/desktop/src/theme.rs`와 각 화면 코드다. 유형을 알 수 없는 아이콘 목록과 어두운 런처 모양은 따르지 않는다.",
+    "keyCharacteristics": [
+      "모든 기록 행 앞에 붙는 50×22px 글자 이름표",
+      "파랑은 구조와 조작, 빨강은 고른 항목과 위험",
+      "그림자 없는 평면 화면, 떠 있는 표면에만 그림자",
+      "12~15px의 좁은 글자 단계와 40px 행",
+      "밝은 팔레트와 어두운 팔레트가 같은 역할 이름을 공유"
+    ],
+    "rules": [
+      {
+        "name": "The 빨강은 고른 것 Rule",
+        "body": "목록에서 빨간 이름표는 고른 행 하나뿐이다. 미리보기의 이름표는 고른 항목 자신이므로 늘 빨강이다. 그 밖에 빨강을 쓰는 의도된 자리는 파괴적 동작이다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 선과 면 Rule",
+        "body": "선과 글자에는 `label-blue`, 흰 글자를 얹는 면에는 `label-blue-solid`를 쓴다. 밝은 모드에서는 값이 같지만 어두운 모드에서는 다르다. 빨강도 테두리, 글자, 면을 나눠 쓴다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 4.5 대 1 Rule",
+        "body": "글자색과 그 바탕은 밝기 모드와 상관없이 4.5:1 이상이어야 한다. `theme.rs`의 `text_colors_meet_wcag_aa` 테스트가 기본 조합을 확인하므로 새 조합도 여기에 더한다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 12px 바닥 Rule",
+        "body": "글자는 12px보다 작아지지 않는다. 한글 획이 뭉치지 않는 가장 작은 단계다.",
+        "section": "typography"
+      },
+      {
+        "name": "The 같은 세로줄 Rule",
+        "body": "이름표는 유형과 상관없이 50px이라 요약 글이 항상 같은 자리에서 시작한다. 이름표를 글자 길이에 맞춰 늘이거나 줄이지 않는다.",
+        "section": "layout"
+      },
+      {
+        "name": "The 붙은 것은 평평하게 Rule",
+        "body": "행, 이름표, 버튼, 세 칸에는 그림자를 주지 않는다.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do 복사한 항목이 나오는 모든 목록에서 행을 50×22px 이름표로 시작한다.",
+      "Do 색은 `Palette::get(cx)`의 역할로 가져오고, 밝은 값과 어두운 값을 함께 정한다.",
+      "Do 수집 상태를 점의 채움과 글자로 함께 알린다.",
+      "Do 새 포커스 테두리는 투명한 2px 자리를 먼저 두고 색만 바꾼다.",
+      "Do 상대 시각, 개수, 안내에는 12px `ink-muted`를 쓴다."
+    ],
+    "donts": [
+      "Don't 유형을 아이콘만으로 나타내지 않는다.",
+      "Don't 강조나 장식을 위해 빨강을 쓰지 않는다.",
+      "Don't 어두운 모드의 `dark-label-blue` #8db0ff 면에 흰 글자를 얹지 않는다. 채운 면은 #2f66d6이다.",
+      "Don't 화면에 붙은 행, 이름표, 칸에 그림자를 주지 않는다.",
+      "Don't 12px보다 작은 글자를 쓰지 않는다."
+    ]
+  }
+}
