@@ -172,6 +172,8 @@ pub struct MainView {
     collections: Vec<Collection>,
     loaded: bool,
     selected: Option<i64>,
+    /// The item being deleted and the one to select once it is gone.
+    deleting: Option<(i64, Option<i64>)>,
     /// The item whose note is in the input, and the note as last saved.
     noted: Option<(i64, String)>,
     image: Option<(i64, Arc<Image>)>,
@@ -230,6 +232,7 @@ impl MainView {
             collections: Vec::new(),
             loaded: false,
             selected: None,
+            deleting: None,
             noted: None,
             image: None,
             update_busy: false,
@@ -313,8 +316,13 @@ impl MainView {
         self.rows = build_rows(&self.items, searching);
         let scroll = self.list.logical_scroll_top();
         self.list.reset(self.rows.len());
+        let next = self
+            .deleting
+            .filter(|(id, _)| self.selected == Some(*id))
+            .and_then(|(_, next)| next);
         let selected = self
             .index_of(self.selected)
+            .or(self.index_of(next))
             .or((!self.items.is_empty()).then_some(0));
         if self.index_of(self.selected).is_some() {
             // The same selection: a background reload must not move the list.
@@ -423,12 +431,13 @@ impl MainView {
     }
 
     fn copy(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
-        jobs::run(
+        jobs::edit(
             &self.state,
+            &self.events,
             window,
             cx,
             move |state| paste::copy_item(state, &state.write_guard, id),
-            |this, result, window, cx| {
+            |_, result, window, cx| {
                 let message = match result {
                     Ok(()) => "복사했습니다.",
                     Err(e) => {
@@ -437,7 +446,6 @@ impl MainView {
                     }
                 };
                 toast(message, window, cx);
-                this.reload(window, cx);
             },
         );
     }
@@ -458,25 +466,22 @@ impl MainView {
             .get(index + 1)
             .or(index.checked_sub(1).and_then(|i| self.items.get(i)))
             .map(|item| item.id);
-        jobs::run(
+        self.deleting = Some((id, next));
+        jobs::edit(
             &self.state,
+            &self.events,
             window,
             cx,
             move |state| state.db.soft_delete(id),
-            move |this, result, window, cx| {
-                match result {
-                    Ok(()) => {
-                        if this.selected == Some(id) {
-                            this.show_selection(next, window, cx);
-                        }
-                        toast("휴지통으로 옮겼습니다.", window, cx);
-                    }
+            |_, result, window, cx| {
+                let message = match result {
+                    Ok(()) => "휴지통으로 옮겼습니다.",
                     Err(e) => {
                         tracing::error!("Delete failed: {:?}", e);
-                        toast("삭제하지 못했습니다.", window, cx);
+                        "삭제하지 못했습니다."
                     }
-                }
-                this.reload(window, cx);
+                };
+                toast(message, window, cx);
             },
         );
     }

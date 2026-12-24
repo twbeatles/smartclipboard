@@ -30,8 +30,8 @@ pub fn run<V: 'static, T: Send + 'static>(
     .detach();
 }
 
-/// Like [`run`], for work that edits the history. Every list reloads on
-/// success, even when the view that started the work is gone by then.
+/// Like [`run`], for work that edits the history. Every list reloads
+/// afterwards, even when the view that started the work is gone by then.
 pub fn edit<V: 'static, T: Send + 'static>(
     state: &AppState,
     events: &EventSink,
@@ -42,9 +42,10 @@ pub fn edit<V: 'static, T: Send + 'static>(
 ) {
     let events = events.clone();
     let work = move |state: &AppState| {
-        let result = work(state)?;
+        let result = work(state);
+        // Also after a failure: the shown item may be gone already.
         events(AppEvent::history_edited());
-        Ok(result)
+        result
     };
     run(state, window, cx, work, done);
 }
