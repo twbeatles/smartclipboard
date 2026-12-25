@@ -7,7 +7,7 @@ class Config:
     """SmartClipboard application configuration constants."""
 
     APP_NAME = "SmartClipboard"
-    VERSION = "11.0.0"
+    VERSION = "11.0.1"
 
     # Public update-channel metadata is configurable at build/run time.
     # The signing private key must never be present in this repository or an executable.

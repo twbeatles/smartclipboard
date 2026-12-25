@@ -6994,7 +6994,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "smartclipboard-core"
-version = "11.0.0"
+version = "11.0.1"
 dependencies = [
  "aes 0.8.4",
  "base64 0.22.1",
@@ -7021,7 +7021,7 @@ dependencies = [
 
 [[package]]
 name = "smartclipboard-desktop"
-version = "11.0.0"
+version = "11.0.1"
 dependencies = [
  "async-channel",
  "chrono",

@@ -3,7 +3,7 @@
 > Windows용 고급 클립보드 매니저 — 복사한 모든 것을 저장하고, 검색하고, 활용하세요.  
 > **Python/PyQt6 클래식 에디션**과 초경량 **Rust + GPUI 네이티브 에디션**을 모두 지원합니다.
 
-![Version](https://img.shields.io/badge/version-11.0.0-blue)
+![Version](https://img.shields.io/badge/version-11.0.1-blue)
 ![Rust](https://img.shields.io/badge/rust-1.85+-orange)
 ![GPUI](https://img.shields.io/badge/UI-GPUI-blueviolet)
 ![Python](https://img.shields.io/badge/python-3.10+-green)
