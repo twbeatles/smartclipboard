@@ -1,3 +1,10 @@
+"""Build a signed native update manifest.
+
+Self-contained release tooling (stdlib + ``cryptography`` only): it inlines
+the canonical-payload bytes that the Rust verifier reproduces
+(``crates/core/src/updater/manifest.rs``: UTF-8 JSON, keys sorted, compact
+separators), so signatures stay valid without the retired Python edition.
+"""
 from __future__ import annotations
 
 import argparse
@@ -9,16 +16,20 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any, Mapping
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
-
-from smartclipboard_core.update_manifest import canonical_manifest_payload
-
 VERSION_PATTERN = re.compile(r"^\d+(?:\.\d+)*$")
+
+
+def canonical_manifest_payload(payload: Mapping[str, Any]) -> bytes:
+    return json.dumps(
+        dict(payload),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
 
 
 def _load_private_key_from_env(name: str) -> Ed25519PrivateKey:

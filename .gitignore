@@ -86,22 +86,14 @@ dist3/
 # Bytecode caches that may appear inside build outputs
 build/**/localpycs/
 
-# Executables produced by PyInstaller
+# Release artifacts
 *.exe
-
-# Keep tracked payload that the app needs at runtime:
-!smartclipboard_app/legacy_main_payload.marshal
-!smartclipboard_app/legacy_main_payload.manifest.json
 
 # --- Rust (Native Edition) ---
 /target/
-# Left over from the former Tauri build
-node_modules/
-src-tauri/target/
 
 # Keep test fixtures
 !crates/core/fixtures/*.db
-!legacy/python/tests/native_parity/fixtures/*.db
 
 
 # AI Agent & Spec Kit (local only)

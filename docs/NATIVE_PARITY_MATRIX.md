@@ -192,3 +192,11 @@
 
 신규 테스트 6건(`internal_guard` 3, 보관함 독성 1, `audit_regression_tests` 2). `cargo fmt --check`·`cargo clippy -- -D warnings`·`cargo test`(109건) 모두 통과.
 실클립보드 붙여넣기·30초 타이머·연속 복사·백업 복원은 격리 Windows 수동 확인 대상이다.
+
+## 10. 레거시 에디션 종료 및 저장소 정리
+
+Python/PyQt6 클래식 에디션은 v11.0.1을 마지막으로 종료됐다. `legacy/` 215개 추적 파일,
+`pyrightconfig.json`·`ruff.toml`·`package-smoke.yml`, Tauri 시절 산출물(`node_modules/`, `dist/`,
+`build/`, 빈 `src-tauri/`)을 제거하고, 레거시 CI·릴리즈 잡을 삭제했다.
+네이티브 릴리즈 서명에 필요한 매니페스트 생성기만 `tools/build_update_manifest.py`로
+독립시켜 이전 서명과 바이트 동일함을 검증했다. `updates/latest.json`은 v11.0.1에서 동결된다.

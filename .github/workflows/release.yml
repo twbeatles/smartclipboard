@@ -65,7 +65,7 @@ jobs:
           # unset. Start-Process -Wait reports the real exit code instead.
           $smoke = Start-Process -FilePath (Join-Path $PWD "${{ env.NATIVE_ARTIFACT }}") -ArgumentList "--smoke" -NoNewWindow -Wait -PassThru
           if ($smoke.ExitCode -ne 0) { throw "Native smoke check failed: $($smoke.ExitCode)" }
-          python -m pip install --quiet -r legacy/python/requirements.txt cryptography
+          python -m pip install --quiet -r tools/requirements.txt
           $cargoVersion = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
           $tag = "${{ github.ref_name }}".TrimStart('v')
           $cargoShort = $cargoVersion -replace '(\.0)+$',''
@@ -74,7 +74,7 @@ jobs:
             exit 0
           }
           $artifactUrl = "https://github.com/twbeatles/smartclipboard/releases/download/${{ github.ref_name }}/${{ env.NATIVE_ARTIFACT }}"
-          python legacy/python/scripts/build_update_manifest.py --version $tag --artifact ".\${{ env.NATIVE_ARTIFACT }}" --artifact-url $artifactUrl --output "$env:RUNNER_TEMP/latest-native.json"
+          python tools/build_update_manifest.py --version $tag --artifact ".\${{ env.NATIVE_ARTIFACT }}" --artifact-url $artifactUrl --output "$env:RUNNER_TEMP/latest-native.json"
           "HAS_NATIVE_MANIFEST=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Upload native manifest to GitHub Release
@@ -101,93 +101,3 @@ jobs:
           git pull --rebase origin main
           git push origin HEAD:main
 
-  release-legacy-python:
-    name: Build & Release Legacy Python
-    runs-on: windows-latest
-    if: "!contains(github.ref_name, 'native')"
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: legacy/python
-    env:
-      PYTHONUTF8: "1"
-      QT_QPA_PLATFORM: offscreen
-      SMARTCLIPBOARD_UPDATE_PUBLIC_KEY_B64: ${{ secrets.SMARTCLIPBOARD_UPDATE_PUBLIC_KEY_B64 }}
-      SMARTCLIPBOARD_UPDATE_PRIVATE_KEY_B64: ${{ secrets.SMARTCLIPBOARD_UPDATE_PRIVATE_KEY_B64 }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: legacy/python/requirements.txt
-
-      - name: Install dependencies and verify
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
-          python -m pip install pyinstaller pyright
-          python scripts/build_legacy_payload.py --src smartclipboard_app/legacy_main_src.py --out smartclipboard_app/legacy_main_payload.marshal --smoke-import
-          python scripts/preflight_local.py --skip-payload-build --strict-optional-deps --with-pyright
-
-      - name: Build signed-update artifact
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          if (-not $env:SMARTCLIPBOARD_UPDATE_PUBLIC_KEY_B64) {
-            Write-Host "Skipping legacy signed update build (secrets not configured)"
-            exit 0
-          }
-          python scripts/verify_update_release_key.py
-          if ($LASTEXITCODE -ne 0) { throw "Release key verification failed: $LASTEXITCODE" }
-          $version = '${{ github.ref_name }}'.TrimStart('v')
-          if ($version -notmatch '^\d+(\.\d+)*$') { throw "Tag must use vX.Y.Z: $env:GITHUB_REF_NAME" }
-          $configuredVersion = (python -c "from smartclipboard_core.config import Config; print(Config.VERSION)").Trim()
-          if ($configuredVersion -ne $version) { throw "Tag $version does not match Config.VERSION $configuredVersion" }
-          pyinstaller --clean smartclipboard.spec
-          if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed: $LASTEXITCODE" }
-          $source = Get-ChildItem dist -Filter 'SmartClipboard.exe' | Select-Object -First 1
-          if ($null -eq $source) { throw 'PyInstaller did not create SmartClipboard.exe' }
-          $artifact = Join-Path $PWD "dist/SmartClipboard-v$version.exe"
-          Copy-Item -LiteralPath $source.FullName -Destination $artifact -Force
-          # The windowed PyInstaller exe reports no readable exit code to
-          # PowerShell, so --smoke leaves a success marker file instead.
-          $smokeFile = Join-Path $env:RUNNER_TEMP "legacy-smoke.txt"
-          if (Test-Path $smokeFile) { Remove-Item $smokeFile -Force }
-          $smokeProc = Start-Process -FilePath $artifact -ArgumentList "--smoke", "--smoke-file", $smokeFile -NoNewWindow -PassThru
-          if (-not $smokeProc.WaitForExit(120000)) { Stop-Process -Id $smokeProc.Id -Force -ErrorAction SilentlyContinue; throw "Frozen smoke check timed out after 120s" }
-          $smokeResult = if (Test-Path $smokeFile) { (Get-Content $smokeFile -Raw).Trim() } else { "" }
-          if ($smokeResult -ne "ok $version") { throw "Frozen smoke check failed (marker: '$smokeResult')" }
-          $artifactUrl = "https://github.com/twbeatles/smartclipboard/releases/download/v$version/SmartClipboard-v$version.exe"
-          python scripts/build_update_manifest.py --version $version --artifact $artifact --artifact-url $artifactUrl --output "$env:RUNNER_TEMP/latest.json"
-          "ARTIFACT=$artifact" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "HAS_LEGACY_BUILD=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      - name: Create GitHub Release
-        if: env.HAS_LEGACY_BUILD == '1'
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            ${{ env.ARTIFACT }}
-            ${{ runner.temp }}/latest.json
-
-      - name: Publish latest manifest on main
-        if: env.HAS_LEGACY_BUILD == '1'
-        shell: pwsh
-        run: |
-          git fetch origin main
-          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
-          if ($LASTEXITCODE -ne 0) { throw "Release tag commit must be contained in main before publishing latest manifest" }
-          git checkout -B main origin/main
-          Copy-Item -LiteralPath "$env:RUNNER_TEMP/latest.json" -Destination ../../updates/latest.json -Force
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ../../updates/latest.json
-          git diff --cached --quiet
-          if ($LASTEXITCODE -eq 0) { exit 0 }
-          git commit -m "chore: publish update manifest for ${{ github.ref_name }} [skip ci]"
-          git pull --rebase origin main
-          git push origin HEAD:main

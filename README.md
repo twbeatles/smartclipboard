@@ -1,12 +1,11 @@
 # 📋 SmartClipboard Pro
 
-> Windows용 고급 클립보드 매니저 — 복사한 모든 것을 저장하고, 검색하고, 활용하세요.  
-> **Python/PyQt6 클래식 에디션**과 초경량 **Rust + GPUI 네이티브 에디션**을 모두 지원합니다.
+> Windows용 고급 클립보드 매니저 — 복사한 모든 것을 저장하고, 검색하고, 활용하세요.
+> 초경량 **Rust + GPUI 네이티브 앱**입니다. Python 클래식 에디션은 v11.0.1을 마지막으로 종료됐습니다.
 
 ![Version](https://img.shields.io/badge/version-11.0.1-blue)
 ![Rust](https://img.shields.io/badge/rust-1.85+-orange)
 ![GPUI](https://img.shields.io/badge/UI-GPUI-blueviolet)
-![Python](https://img.shields.io/badge/python-3.10+-green)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightgrey)
 ![License](https://img.shields.io/badge/license-MIT-orange)
 
@@ -123,7 +122,7 @@ cargo build --release -p smartclipboard-desktop
 ### 🎨 UI/UX
 
 - 한 줄 목록 + 미리보기(이미지 미리보기·메모·컬렉션 지정), 더블클릭 또는 `Enter`로 즉시 복사
-- 화면 모드: 시스템 설정 · 밝게 · 어둡게 (클래식 에디션은 기존 5가지 테마)
+- 화면 모드: 시스템 설정 · 밝게 · 어둡게
 - 플로팅 미니 창(`Alt+V`): 검색 후 `Enter`로 이전 창에 바로 붙여넣기, 포커스를 잃으면 자동으로 닫힘
 - 시스템 트레이 상주: 창을 닫아도 트레이에서 계속 수집, 트레이 좌클릭으로 다시 열기, 토스트 알림
 - 통계 대시보드
@@ -137,7 +136,6 @@ cargo build --release -p smartclipboard-desktop
 | OS | Windows 10 / 11 |
 | 메모리 | 50MB 이상 |
 | Native 실행 | Direct3D 11을 지원하는 그래픽 (별도 런타임 불필요) |
-| Python (소스 실행 시) | 3.10 이상 |
 
 ---
 
@@ -145,20 +143,13 @@ cargo build --release -p smartclipboard-desktop
 
 ### 방법 1: 실행 파일 (권장)
 
-[Releases](https://github.com/twbeatles/smartclipboard/releases)에서 `SmartClipboard-vX.Y.exe`(Legacy) 또는 `SmartClipboard-Native-vX.Y-Windows.exe`(Native)를 다운로드하여 실행하세요.
+[Releases](https://github.com/twbeatles/smartclipboard/releases)에서 `SmartClipboard-Native-vX.Y-Windows.exe`를 다운로드하여 실행하세요. 구버전(`SmartClipboard-vX.Y.exe`, v11.0.1까지)도 같은 페이지에 있다.
 별도 설치 없이 바로 사용할 수 있습니다.
 
-### 방법 2: Native 에디션 소스 실행
+### 방법 2: 소스 실행
 
 ```powershell
 cargo run --release -p smartclipboard-desktop
-```
-
-### 방법 3: Python 클래식 에디션 (Legacy)
-
-```powershell
-pip install -r legacy/python/requirements.txt
-python "legacy/python/클립모드 매니저.py"
 ```
 
 ---
@@ -171,7 +162,7 @@ python "legacy/python/클립모드 매니저.py"
 |--------|------|
 | `Alt+V` | 미니 창 토글 |
 | `Ctrl+Shift+Z` | 가장 최근 복사 항목 즉시 붙여넣기 |
-| `Ctrl+Shift+V` | 메인 창 표시 (클래식 에디션만) |
+| `Ctrl+Shift+V` | 예약 (현재 미사용) |
 
 ### 앱 내 단축키
 
