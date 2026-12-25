@@ -2,8 +2,9 @@
 //! Clipboard-touching paths (FILE CF_HDROP copy, secret auto-clear) are
 //! verified manually on Windows; everything here runs headless.
 
+use smartclipboard_core::database::models::SearchFilter;
 use smartclipboard_core::database::Database;
-use smartclipboard_core::import_export::export_to_json;
+use smartclipboard_core::import_export::{export_to_json, import_from_json};
 
 fn temp_db(name: &str) -> (tempfile::TempDir, Database) {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -23,6 +24,60 @@ fn lowered_max_history_applies_without_new_capture() {
     // ISSUE-010: the lowered cap must apply at once.
     db.set_setting("max_history", "2").expect("lower cap");
     assert_eq!(db.list_history(1000).expect("list").len(), 2);
+}
+
+fn search_all(query: &str) -> SearchFilter {
+    SearchFilter {
+        query: query.to_string(),
+        type_filter: None,
+        tag_filter: None,
+        bookmarked: None,
+        pinned: None,
+        collection_id: None,
+        limit: Some(100),
+    }
+}
+
+#[test]
+fn like_fallback_treats_wildcards_as_literal_text() {
+    let (_dir, db) = temp_db("like.db");
+    db.set_setting("max_history", "1000000").expect("raise cap");
+    db.add_item("100% legit", None, "TEXT").expect("add");
+    db.add_item("1000 items", None, "TEXT").expect("add");
+    // "%" alone yields no FTS expression, so the LIKE fallback runs.
+    let hits = db.search_items(&search_all("%")).expect("search");
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].content, "100% legit");
+}
+
+#[test]
+fn import_rejects_garbage_timestamps_and_keeps_iso_instants() {
+    let (_dir, db) = temp_db("ts.db");
+    let payload = serde_json::json!({
+        "items": [
+            {"content": "garbage time", "type": "TEXT", "timestamp": "yesterday-ish"},
+            {"content": "iso time", "type": "TEXT", "timestamp": "2026-03-04T05:06:07+09:00"},
+            {"content": "native time", "type": "TEXT", "timestamp": "2026-03-04 05:06:07"},
+            {"content": "date only", "type": "TEXT", "timestamp": "2026-03-04"},
+        ]
+    });
+    import_from_json(&payload.to_string(), &db).expect("import");
+    let rows = db.list_history(100).expect("list");
+    assert_eq!(rows.len(), 4);
+    for row in &rows {
+        // Every stored timestamp must keep lexical ordering intact.
+        assert!(
+            chrono::NaiveDateTime::parse_from_str(&row.timestamp, "%Y-%m-%d %H:%M:%S").is_ok(),
+            "bad timestamp stored: {}",
+            row.timestamp
+        );
+    }
+    let by_content: std::collections::HashMap<_, _> = rows
+        .iter()
+        .map(|r| (r.content.as_str(), r.timestamp.as_str()))
+        .collect();
+    assert_eq!(by_content["native time"], "2026-03-04 05:06:07");
+    assert_eq!(by_content["date only"], "2026-03-04 00:00:00");
 }
 
 #[test]

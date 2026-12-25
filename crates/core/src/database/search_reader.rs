@@ -144,8 +144,14 @@ impl Database {
             let mut params: Vec<Box<dyn ToSql>> = Vec::new();
 
             if !q.is_empty() {
-                let like_str = format!("%{}%", q);
-                sql.push_str(" AND (content LIKE ? OR tags LIKE ? OR note LIKE ? OR url_title LIKE ?)");
+                // The query is data, not a pattern: escape LIKE wildcards so
+                // that searching for "100%" does not match "1000".
+                let escaped = q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+                let like_str = format!("%{}%", escaped);
+                sql.push_str(
+                    " AND (content LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\' \
+                     OR note LIKE ? ESCAPE '\\' OR url_title LIKE ? ESCAPE '\\')",
+                );
                 params.push(Box::new(like_str.clone()));
                 params.push(Box::new(like_str.clone()));
                 params.push(Box::new(like_str.clone()));

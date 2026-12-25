@@ -180,12 +180,40 @@
 - 권장 수정 방향: 개수 세어 스트리밍 내보내기로 바꾸거나, 잘림 발생 시 오류·경고를 낸다.
 - 회귀 테스트: 10,001건 DB에서 내보낸 `item_count`가 전체와 같은지 확인한다.
 
+### [ISSUE-012] 가져오기가 비표준 시각 문자열을 그대로 저장한다 (3차 sweep에서 확인·수정됨)
+
+- 위치: `crates/core/src/import_export/mod.rs:169` `normalize_import_timestamp`
+- 심각도 및 우선순위: Medium / 수정 완료
+- 신뢰도: Confirmed
+- 문제 및 발생 조건: JSON·CSV 가져오기에서 `timestamp`가 앱 표준 형식(`%Y-%m-%d %H:%M:%S`)이 아니어도
+  다듬지 않고 저장했다. `"yesterday-ish"` 같은 값이 들어가면 사전식 정렬(`ORDER BY timestamp DESC`)이 깨진다.
+  문서화된 계약("비표준 시각은 가져오기 시각으로 대체")과 어긋났다.
+- 실제 영향: 가져온 행들의 목록 순서가 어긋난다. 데이터 손실은 아니다.
+- 코드·테스트 근거: 기존 함수는 빈 문자열만 `now()`로 바꾸고 나머지는 그대로 통과시켰다.
+- 반증 검토 및 보호 장치: 앱 자체 캡처는 항상 표준 형식을 쓰므로 평시에는 닿지 않는다.
+- 권장 수정 방향(적용됨): 표준 형식 통과, RFC 3339는 로컬 wall-clock 변환, 날짜만 있으면 자정,
+  나머지는 가져오기 시각. `import_rejects_garbage_timestamps_and_keeps_iso_instants` 테스트 통과.
+
+### [ISSUE-013] LIKE 폴백이 와일드카드를 이스케이프하지 않는다 (3차 sweep에서 확인·수정됨)
+
+- 위치: `crates/core/src/database/search_reader.rs:146` LIKE 폴백
+- 심각도 및 우선순위: Low / 수정 완료
+- 신뢰도: Confirmed
+- 문제 및 발생 조건: FTS 실패 시 폴백 쿼리가 `%`·`_`를 그대로 패턴으로 썼다.
+  `"100%"` 검색이 `"1000"`까지 걸러내지 않고 돌려줬다.
+- 실제 영향: 검색 과다 일치. FTS 정상 동작 시에는 닿지 않는 경로다.
+- 코드·테스트 근거: `format!("%{}%", q)` 그대로 바인딩했다.
+- 권장 수정 방향(적용됨): `\`·`%`·`_` 이스케이프 + `ESCAPE '\'`.
+  `like_fallback_treats_wildcards_as_literal_text` 테스트 통과.
+
 ## 5. Potential Functional Gaps
 
 확인된 공백(코드상 근거 있음, 별도 재현 필요 없음):
 
 - FILE 부분 복원 정책 부재: 존재하지 않는 경로가 섞인 FILE 행을 복사할 때 건너뛰기·경고 정책이 없다. 레거시에는 부분 복원과 사용자 경고가 있었다.
-- FTS 구버전 스키마 검증 부재(신뢰도 Likely): `migrate_schema`는 `history`·`deleted_history` 컬럼만 보완하고 `history_fts` 구조는 검증하지 않는다. URL 타이틀이 없던 시절의 FTS에 새 트리거가 4개 컬럼을 넣으면 쓰기 전체가 실패할 수 있다. 실물 구버전 DB가 없어 Likely로 둔다.
+- FTS 구버전 스키마 검증 부재(신뢰도 Likely→낮음): `migrate_schema`는 `history`·`deleted_history` 컬럼만 보완하고 `history_fts` 구조는 검증하지 않는다.
+  다만 삭제된 레거시 코드(`db_parts/search/fts.py`)를 대조한 결과 레거시 FTS도 이미 4컬럼(`content, tags, note, url_title`)이라 현행 DB에는 닿지 않는다.
+  `url_title` 도입 이전 DB에만 해당하며 양쪽 에디션 공통·실물 부재라 수정하지 않았다.
 - 제목 가져오기 스레드 폭증 가능(Likely): `fetch_async`가 URL마다 스레드를 만들고 `acquire_slot`에서 대기하므로 서로 다른 URL이 몰리면 대기 스레드가 쌓인다. 캡처율이 낮아 평시 영향은 작다.
 - 업데이트 다운로드·적용 사이 피드 재조회: `flow.rs`의 `download`와 `apply`가 각자 매니페스트를 다시 받아 버전이 바뀌면 스테이지드 파일 검증에서 안전 실패한다. 안전 방향이나 사용자 메시지가 혼란스럽다. 백업 정리 호출 위치는 이번 감사에서 확인하지 못했다.
 - LIKE 폴백의 와일드카드 미이스케이프: FTS 실패 시 `%query%`에 `%`·`_`를 그대로 넣어 과다 일치한다. 빈도는 낮다.
@@ -242,6 +270,7 @@
 - 감사 시점: 1차 지적 수정 직후, 동일 방식(CodeGraph + 전수 코드 교차 검증)으로 재감사했다.
 - 검증 게이트: `cargo fmt --all -- --check` 통과, `cargo clippy --all-targets -- -D warnings` 통과(exit 0),
   `cargo test` 전 스위트 통과 — 코어 98건 + 데스크톱 11건(도합 109건, 신규 6건 포함), 실패 0건, 제외(`ignored`) 1건(실클립보드 의존).
+  3차 sweep 뒤 재검증: `cargo fmt --check`·`cargo clippy -- -D warnings`·`cargo test` 통과(도합 111건, 신규 2건 추가).
 - 1차 툴체인 충돌(`typenum` 컴파일 중 `rustc` 충돌)은 재현되지 않았고 이번에는 전 스위트가 정상 컴파일·통과했다.
 
 | 지적 | 상태 | 검증 방법 |

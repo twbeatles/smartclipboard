@@ -193,6 +193,11 @@
 신규 테스트 6건(`internal_guard` 3, 보관함 독성 1, `audit_regression_tests` 2). `cargo fmt --check`·`cargo clippy -- -D warnings`·`cargo test`(109건) 모두 통과.
 실클립보드 붙여넣기·30초 타이머·연속 복사·백업 복원은 격리 Windows 수동 확인 대상이다.
 
+3차 sweep(삭제 여파 검증 겸 추가 감사)에서 2건을 더 고쳤다. 가져오기 비표준 시각은
+앱 표준 형식·RFC 3339(로컬 wall-clock)·날짜만(자정) 순으로 정규화하고 나머지는 가져오기
+시각으로 찍으며, LIKE 폴백은 `%`·`_`·`\`를 이스케이프한다. 회귀 테스트 2건 추가,
+`cargo fmt --check`·`cargo clippy -- -D warnings`·`cargo test`(111건) 모두 통과.
+
 ## 10. 레거시 에디션 종료 및 저장소 정리
 
 Python/PyQt6 클래식 에디션은 v11.0.1을 마지막으로 종료됐다. `legacy/` 215개 추적 파일,
