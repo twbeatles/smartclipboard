@@ -46,6 +46,45 @@ impl Database {
         })
     }
 
+    /// Every history row without a cap. Exports and backups must not
+    /// silently truncate at an arbitrary limit.
+    pub fn list_history_all(&self) -> Result<Vec<HistoryItem>> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, content, type, timestamp, pinned, pin_order, use_count, bookmark, \
+                 tags, note, url_title, collection_id, (image_data IS NOT NULL) AS has_image \
+                 FROM history \
+                 ORDER BY pinned DESC, pin_order ASC, timestamp DESC, id DESC",
+            )?;
+
+            let rows = stmt.query_map([], |row| {
+                Ok(HistoryItem {
+                    id: row.get(0)?,
+                    content: row.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                    r#type: row
+                        .get::<_, Option<String>>(2)?
+                        .unwrap_or_else(|| "TEXT".into()),
+                    timestamp: row.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                    pinned: row.get::<_, i64>(4)? == 1,
+                    pin_order: row.get(5)?,
+                    use_count: row.get(6)?,
+                    bookmark: row.get::<_, i64>(7)? == 1,
+                    tags: row.get::<_, Option<String>>(8)?.unwrap_or_default(),
+                    note: row.get::<_, Option<String>>(9)?.unwrap_or_default(),
+                    url_title: row.get::<_, Option<String>>(10)?.unwrap_or_default(),
+                    collection_id: row.get(11)?,
+                    has_image: row.get::<_, i64>(12)? == 1,
+                })
+            })?;
+
+            let mut items = Vec::new();
+            for r in rows {
+                items.push(r?);
+            }
+            Ok(items)
+        })
+    }
+
     pub fn history_counts(&self) -> Result<HistoryCounts> {
         self.with_conn(|conn| {
             let mut counts = HistoryCounts::default();

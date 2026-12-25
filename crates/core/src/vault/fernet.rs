@@ -122,14 +122,17 @@ impl Fernet {
                 .as_secs()
         });
 
-        let iv = iv_opt.unwrap_or_else(|| {
-            let mut rand_iv = [0u8; 16];
-            // IV comes from the OS CSPRNG (parity with Python cryptography).
-            // Deterministic IV removed: identical plaintexts must not share a token.
-
-            getrandom::fill(&mut rand_iv).expect("CSPRNG failure during Fernet encryption");
-            rand_iv
-        });
+        let iv = match iv_opt {
+            Some(iv) => iv,
+            None => {
+                let mut rand_iv = [0u8; 16];
+                // IV comes from the OS CSPRNG (parity with Python cryptography).
+                // Deterministic IV removed: identical plaintexts must not share a token.
+                getrandom::fill(&mut rand_iv)
+                    .map_err(|e| AppError::Crypto(format!("CSPRNG failure: {}", e)))?;
+                rand_iv
+            }
+        };
 
         // AES-128-CBC encryption with PKCS7
         let cipher = Aes128CbcEnc::new((&self.encryption_key).into(), (&iv).into());

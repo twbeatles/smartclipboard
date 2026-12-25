@@ -93,7 +93,16 @@ impl Database {
                 params![key, value],
             )?;
             Ok(())
-        })
+        })?;
+        // A lowered cap applies at once instead of lingering until the next
+        // capture. Enforcing here keeps every settings path (UI, import)
+        // consistent with the pipeline path.
+        if key == "max_history" {
+            if let Err(e) = self.enforce_history_limit() {
+                tracing::warn!("Failed to enforce lowered history limit: {:?}", e);
+            }
+        }
+        Ok(())
     }
 
     // === Snippets ===

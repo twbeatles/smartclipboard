@@ -7,7 +7,10 @@ use base64::Engine;
 use crate::app_state::AppState;
 use crate::clipboard::image_reader::png_to_dib;
 use crate::clipboard::internal_guard::InternalWriteGuard;
-use crate::clipboard::win32::{get_sequence_number, write_clipboard_dib, write_clipboard_text};
+use crate::clipboard::win32::{
+    get_sequence_number, write_clipboard_dib, write_clipboard_files, write_clipboard_text,
+};
+use crate::database::file_paths::{file_content_from_paths, file_paths_from_content};
 use crate::errors::{AppError, Result};
 
 const INPUT_KEYBOARD: u32 = 1;
@@ -110,6 +113,25 @@ pub fn copy_item(state: &AppState, guard: &InternalWriteGuard, item_id: i64) -> 
             ));
         }
         guard.mark_internal_bytes(get_sequence_number(), &png);
+    } else if detail.r#type == "FILE" {
+        let paths = file_paths_from_content(&detail.content);
+        let available: Vec<String> = paths
+            .into_iter()
+            .filter(|p| std::path::Path::new(p).exists())
+            .collect();
+        if available.is_empty() {
+            return Err(AppError::NotFound(
+                "복원 가능한 파일이 없어 클립보드를 변경하지 않았습니다.".into(),
+            ));
+        }
+        if !write_clipboard_files(&available) {
+            return Err(AppError::Internal(
+                "File list could not be written to clipboard".into(),
+            ));
+        }
+        // The pipeline recomputes content from the pasted files, which may
+        // exclude missing paths: mark with the pasted set, not the row.
+        guard.mark_internal(get_sequence_number(), &file_content_from_paths(&available));
     } else {
         if !write_clipboard_text(&detail.content) {
             return Err(AppError::Internal(
@@ -142,9 +164,30 @@ pub fn paste_item(state: &AppState, guard: &InternalWriteGuard, item_id: i64) ->
 /// sequence number so the capture pipeline recognizes its own echo.
 pub fn paste_last(state: &AppState, guard: &InternalWriteGuard) -> Result<()> {
     if let Some(latest) = state.db.latest_paste_candidate()? {
-        if write_clipboard_text(&latest.content) {
+        let wrote = if latest.r#type == "FILE" {
+            let paths = file_paths_from_content(&latest.content);
+            let available: Vec<String> = paths
+                .into_iter()
+                .filter(|p| std::path::Path::new(p).exists())
+                .collect();
+            if available.is_empty() {
+                return Err(AppError::NotFound(
+                    "복원 가능한 파일이 없어 클립보드를 변경하지 않았습니다.".into(),
+                ));
+            }
+            let ok = write_clipboard_files(&available);
+            if ok {
+                guard.mark_internal(get_sequence_number(), &file_content_from_paths(&available));
+            }
+            ok
+        } else if write_clipboard_text(&latest.content) {
             let seq = get_sequence_number();
             guard.mark_internal(seq, &latest.content);
+            true
+        } else {
+            false
+        };
+        if wrote {
             // Short wait to allow the target focused window to read clipboard
             thread::sleep(Duration::from_millis(100));
             if simulate_ctrl_v() {

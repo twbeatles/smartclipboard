@@ -58,7 +58,14 @@ pub fn start(state: AppState, commands: Sender<Command>, inbox: Receiver<Command
             let _ = commands.try_send(Command::Event(event));
         })
     };
-    services::start_capture(&state, events.clone());
+    if state.db_readonly {
+        let _ = commands.try_send(Command::Notice(
+            "데이터베이스를 읽기 전용으로 열었습니다. 저장이 되지 않으니 앱을 다시 시작해 주세요."
+                .into(),
+        ));
+    } else {
+        services::start_capture(&state, events.clone());
+    }
 
     let hotkeys = register_hotkeys(commands.clone())
         .inspect_err(|e| tracing::error!("Global shortcuts unavailable: {}", e))
@@ -181,6 +188,8 @@ impl Shell {
                     .background_executor()
                     .spawn(async move { saver.flush(&db) })
                     .await;
+                // Never leave a revealed secret on the clipboard.
+                services::clear_armed_clipboard(&self.state);
                 self.state.vault.lock();
                 cx.update(|cx| cx.quit())
             }

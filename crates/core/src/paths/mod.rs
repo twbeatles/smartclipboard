@@ -23,8 +23,17 @@ pub fn resolve_app_data_dir() -> PathBuf {
     // 2. %LOCALAPPDATA%\SmartClipboard
     if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
         let p = PathBuf::from(local_app_data).join("SmartClipboard");
-        let _ = std::fs::create_dir_all(&p);
-        return p;
+        if let Err(e) = std::fs::create_dir_all(&p) {
+            tracing::warn!(
+                "Could not create app data dir {:?}: {} (falling back to current directory)",
+                p,
+                e
+            );
+        } else {
+            return p;
+        }
+    } else {
+        tracing::warn!("LOCALAPPDATA is not set; falling back to current directory");
     }
 
     // 3. Fallback to current directory
@@ -34,23 +43,24 @@ pub fn resolve_app_data_dir() -> PathBuf {
 pub fn resolve_db_path() -> PathBuf {
     // 0. Explicit override (tests, portable installs)
     if let Ok(override_path) = std::env::var("SMARTCLIPBOARD_DB_PATH") {
-        return PathBuf::from(override_path);
+        let p = PathBuf::from(override_path);
+        tracing::info!("Using database override: {:?}", p);
+        return p;
     }
-    // 1. Development fixture when present (never created, only reused)
-    let dev_fixture = PathBuf::from("../../tests/native_parity/fixtures/synthetic_test_v6.db");
-    if dev_fixture.exists() {
-        return dev_fixture;
-    }
-    // 2. Canonical location
+    // 1. Canonical location
     let canonical = resolve_app_data_dir().join("clipboard_history_v6.db");
     if canonical.exists() {
+        tracing::info!("Using canonical database: {:?}", canonical);
         return canonical;
     }
-    // 3. Backward compatibility: a database next to the working directory
+    // 2. Backward compatibility: a database next to the working directory
     // (written by older builds) keeps being used instead of starting fresh.
+    // This depends on the working directory, so the choice is logged.
     let adjacent = PathBuf::from("clipboard_history_v6.db");
     if adjacent.exists() {
+        tracing::info!("Using adjacent database: {:?}", adjacent);
         return adjacent;
     }
+    tracing::info!("Creating canonical database: {:?}", canonical);
     canonical
 }

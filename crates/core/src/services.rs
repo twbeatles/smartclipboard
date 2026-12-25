@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use crate::action_palette::{action_effect, execute_action};
 use crate::app_state::AppState;
+use crate::app_state::ArmedClipboard;
 use crate::clipboard::fetch_title::extract_first_url;
 use crate::clipboard::win32::{
     get_sequence_number, read_clipboard_text, start_clipboard_listener, write_clipboard_text,
@@ -19,12 +20,34 @@ use crate::errors::{AppError, Result};
 use crate::events::{AppEvent, EventSink};
 
 const SECRET_CLEAR_DELAY: Duration = Duration::from_secs(30);
+/// After the first delay, keep retrying while the clipboard stays locked.
+const SECRET_CLEAR_RETRIES: u32 = 12;
+const SECRET_CLEAR_RETRY_DELAY: Duration = Duration::from_secs(5);
+
+fn secret_hash(text: &str) -> [u8; 32] {
+    use sha2::Digest;
+    let mut hasher = sha2::Sha256::new();
+    hasher.update(text.as_bytes());
+    hasher.finalize().into()
+}
 
 /// Opens the database, restores persisted capture flags and purges expired
 /// trash.
 pub fn open_app_state(db_path: &Path) -> Result<AppState> {
-    let db = Database::open_read_write(db_path).or_else(|_| Database::open_read_only(db_path))?;
-    let state = AppState::new(db);
+    let (db, db_readonly) = match Database::open_read_write(db_path) {
+        Ok(db) => (db, false),
+        Err(e) => {
+            // Never pretend a degraded database is healthy: the fallback is
+            // flagged so the shell can warn and stop capturing.
+            tracing::error!(
+                "Read-write database open failed, falling back to read-only: {:?}",
+                e
+            );
+            (Database::open_read_only(db_path)?, true)
+        }
+    };
+    let mut state = AppState::new(db);
+    state.db_readonly = db_readonly;
     let flag = |key: &str| state.db.get_setting(key).ok().flatten().as_deref() == Some("1");
     state
         .privacy_mode
@@ -36,6 +59,11 @@ pub fn open_app_state(db_path: &Path) -> Result<AppState> {
         Ok(0) => {}
         Ok(n) => tracing::info!("Purged {} expired trash rows", n),
         Err(e) => tracing::warn!("Failed to purge expired trash: {:?}", e),
+    }
+    match state.db.enforce_history_limit() {
+        Ok(0) => {}
+        Ok(n) => tracing::info!("Enforced history limit, removed {} rows", n),
+        Err(e) => tracing::warn!("Failed to enforce history limit: {:?}", e),
     }
     Ok(state)
 }
@@ -94,6 +122,7 @@ pub fn run_palette_action(state: &AppState, item_id: i64, action_id: &str) -> Re
 
 /// Copies a secret to the clipboard and arms a 30-second conditional clear:
 /// the clipboard is emptied only if it still holds the revealed secret.
+/// A locked clipboard is retried; quitting calls [`clear_armed_clipboard`].
 pub fn copy_secret(state: &AppState, id: i64) -> Result<()> {
     let secret = state.vault.get_secret(id, &state.db)?;
     if !write_internal_text(state, &secret) {
@@ -101,13 +130,73 @@ pub fn copy_secret(state: &AppState, id: i64) -> Result<()> {
             "Secret could not be written to clipboard".into(),
         ));
     }
+    let hash = secret_hash(&secret);
+    let armed_until = std::time::Instant::now()
+        + SECRET_CLEAR_DELAY
+        + SECRET_CLEAR_RETRY_DELAY * SECRET_CLEAR_RETRIES;
+    if let Ok(mut armed) = state.armed_clipboard.lock() {
+        *armed = Some(ArmedClipboard {
+            hash,
+            until: armed_until,
+        });
+    }
+    let armed_slot = Arc::clone(&state.armed_clipboard);
     thread::spawn(move || {
         thread::sleep(SECRET_CLEAR_DELAY);
-        if read_clipboard_text().as_deref() == Some(secret.as_str()) {
-            let _ = write_clipboard_text("");
+        for _ in 0..=SECRET_CLEAR_RETRIES {
+            match read_clipboard_text() {
+                Some(current) if secret_hash(&current) == hash => {
+                    let _ = write_clipboard_text("");
+                    if let Ok(mut armed) = armed_slot.lock() {
+                        *armed = None;
+                    }
+                    break;
+                }
+                Some(_) => {
+                    // The user copied something else: stand down.
+                    if let Ok(mut armed) = armed_slot.lock() {
+                        *armed = None;
+                    }
+                    break;
+                }
+                None => {
+                    // Clipboard is locked by another app: retry.
+                    thread::sleep(SECRET_CLEAR_RETRY_DELAY);
+                }
+            }
         }
     });
     Ok(())
+}
+
+/// Clears the clipboard when it still holds an armed secret (quit path).
+/// Returns true when the clipboard was cleared.
+pub fn clear_armed_clipboard(state: &AppState) -> bool {
+    let hash = match state.armed_clipboard.lock() {
+        Ok(armed) => match armed.as_ref() {
+            Some(entry) => entry.hash,
+            None => return false,
+        },
+        Err(_) => return false,
+    };
+    match read_clipboard_text() {
+        Some(current) if secret_hash(&current) == hash => {
+            let cleared = write_clipboard_text("");
+            if cleared {
+                if let Ok(mut armed) = state.armed_clipboard.lock() {
+                    *armed = None;
+                }
+            }
+            cleared
+        }
+        Some(_) => {
+            if let Ok(mut armed) = state.armed_clipboard.lock() {
+                *armed = None;
+            }
+            false
+        }
+        None => false,
+    }
 }
 
 /// Manually (re)fetches the page title for a row containing a URL. Returns

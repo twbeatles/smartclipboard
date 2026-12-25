@@ -11,7 +11,7 @@ Root Cargo workspace; build output is in `target/`.
 - `docs/` — `NATIVE_PARITY_MATRIX.md` (parity tracker), `gpui-ui-stack-design.md`
   (why and how the UI moved from Tauri to GPUI)
 - `PRODUCT.md`, `DESIGN.md` — product truth and design system for UI work
-- `PROJECT_AUDIT.md` — 2026-09-20 functional audit + remediation record
+- `PROJECT_AUDIT.md` — 기능·런타임 안정성 감사 보고서(1차 2026-12-24 작성, 지적 수정 + 2차 감사 반영)
 
 `claude.md` still describes the Python tree at the repo root; the real
 locations are under `legacy/python/`. The native edition is the active

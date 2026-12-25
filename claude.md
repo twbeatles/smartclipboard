@@ -92,6 +92,8 @@
 
 ## 4. 필수 검증
 
+> 아래 Python 절차는 `legacy/python` 디렉터리에서 실행한다. 저장소 루트에는 해당 스크립트가 없으며 루트 실행은 실패한다(§9.1 참조).
+
 ```powershell
 python scripts/preflight_local.py --with-pyright
 ```

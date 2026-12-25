@@ -6,6 +6,10 @@
 대상 버전: SmartClipboard Pro v11.0.0  
 작업 브랜치: `feature/rust-tauri-migration`
 
+> 2026-12-24 안내: UI는 Tauri/React에서 GPUI 네이티브(`crates/desktop`)로 전환됐다.
+> 아래의 Tauri·npm·`App.tsx` 서술은 전환 전 기록이며, 현행 검증은 `cargo fmt --check` /
+> `cargo clippy --all-targets -- -D warnings` / `cargo test`를 따른다. 최신 감사 상태는 루트 `PROJECT_AUDIT.md` 참조.
+
 ---
 
 ## 1. 마일스톤별 진행 및 검증 현황
@@ -166,3 +170,25 @@
 | 변환 | 클립보드를 DB보다 먼저 쓴다. 클립보드 쓰기에 실패하면 원본이 바뀌지 않는다 |
 | 업데이트 | 설치 뒤 새 버전을 자동으로 다시 실행하고(이전에는 안내만 하고 종료), 완료 알림에 버전을 표시한다 |
 | 새 DB의 색인 트리거 | 네이티브가 만든 DB의 `history_ad`/`history_au`가 일반 FTS5 표에 쓸 수 없는 `'delete'` 명령을 써서 모든 UPDATE/DELETE가 실패했다. Python과 같은 정의로 바꾸고, 잘못된 트리거는 DB를 열 때 교체한다(`drop_broken_triggers`) |
+
+---
+
+## 9. 2026-12-24 기능·런타임 안정성 감사 및 수정 기록
+
+상세는 루트 `PROJECT_AUDIT.md`(1차 감사 + 수정 + 2차 감사) 참조. 아래는 코드 수정이 수반된 항목만 요약한다.
+
+| 감사 지적 | 수정 내용 | 검증 |
+|---|---|---|
+| FILE 복사·붙여넣기가 경로 텍스트로 기록됨 | `CF_HDROP` 쓰기(`build_hdrop_buffer`·`write_clipboard_files`) 신설, `copy_item`·`paste_last` FILE 분기 + 부분 복원 | HDROP 레이아웃 단위 테스트, 전 스위트 통과 |
+| DB 읽기·쓰기 실패 시 조용한 읽기 전용 전환 | `db_readonly` 플래그 + 셸 경고·캡처 중단 | 코드 교차 검증, 전 스위트 통과 |
+| 보관함 비밀 30초 삭제 실패·종료 미처리 | 잠금 재시도 + `armed_clipboard` + 종료 시 정리 | 코드 교차 검증, 전 스위트 통과 |
+| WAL 상태 파일 복사 백업 | 체크포인트 + 사이드카 복사 | 코드 교차 검증, 가져오기 테스트 통과 |
+| 보관함 `unwrap`·Fernet `expect` 패닉 | `AppError` 반환으로 교체 | 독성 뮤텍스 회귀 테스트, clippy 통과 |
+| 리스너가 메시지 펌프 차단 | 워커 스레드 분리·버스트 합침 | 코드 교차 검증, 전 스위트 통과 |
+| 단일 슬롯 내부 가드 | 8건 링버퍼로 교체 | 연속 쓰기 테스트 3건 통과 |
+| DB 경로 죽은 분기·침묵 폴백 | 분기 삭제·선택 로그 | `test_paths_resolution` 통과 |
+| `max_history` 축소 미적용 | 부팅 정리 + `set_setting` 연동 | 상한 회귀 테스트 통과 |
+| 내보내기 10,000건 잘림 | JSON·CSV·Markdown 모두 무제한 조회 | 10,500건 내보내기 테스트 통과 |
+
+신규 테스트 6건(`internal_guard` 3, 보관함 독성 1, `audit_regression_tests` 2). `cargo fmt --check`·`cargo clippy -- -D warnings`·`cargo test`(109건) 모두 통과.
+실클립보드 붙여넣기·30초 타이머·연속 복사·백업 복원은 격리 Windows 수동 확인 대상이다.

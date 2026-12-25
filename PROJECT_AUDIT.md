@@ -1,366 +1,266 @@
-# Project Audit — SmartClipboard Pro (Native Edition)
+# SmartClipboard Pro — 기능·런타임 안정성 감사 보고서
 
-> **Follow-up (2026-09-20):** 본 문서가 제안한 모든 항목에 대한 개선을 적용했다.
-> High-Risk 10건 수정, Gap 7건 해소(G-3/G-4 제외), 회귀 테스트 17건 추가, IPC 32개·전역 단축키·프론트 연결, `AGENTS.md` 신설.
-> 상세는 `docs/NATIVE_PARITY_MATRIX.md` §4를 참조한다.
->
-> **Follow-up 2 (2026-09-20):** 남은 G-3/G-4도 구현·검증했다. G-4 URL 제목 자동화(`clipboard/fetch_title.rs`, 파이프라인 연동, 12건 테스트),
-> G-3 서명 업데이트(`updater/` 검증·스테이징·적용 + `--smoke`/`--apply-update` CLI + Tauri 커맨드 5개 + 사이드바 UI, 16건 테스트).
-> 로컬에서 `cargo test` 전체 그린, `cargo clippy --all-targets -- -D warnings` 클린, `tsc --noEmit` 클린을 확인했다.
-> 단, 서명된 새 버전의 실제 cutting(릴리즈 태그·서명)은 CI 시크릿이 필요하므로 로컬이 아닌 릴리즈 워크플로에서 수행한다.
->
-> **Follow-up 3 (2026-10-21):** G-3 업데이터의 Windows 실행 중 exe 교체 실패(WinError 5) 경로를 보완했다.
-> 복사 후 덮어쓰기 대신 설치본 rename → 스테이지드 rename 2단계 교체, 낡은 백업 덮어쓰기, 두 이동 사이 중단 시 백업 복구,
-> 헬퍼·`--smoke`·재기동 자식의 PyInstaller 부트로더 환경변수 제거. 레거시(`smartclipboard_core/update_installer.py`)·네이티브(`updater/installer.rs`) 동일 적용,
-> 회귀 테스트 추가(Python 6건·Rust 2건, G-3 18건). 상세는 `docs/NATIVE_PARITY_MATRIX.md` §4·§7을 참조한다.
-
-- 감사 일시: 2026-09-20 (UTC)
-- 감사 범위: 기능 구현·런타임 안정성 (스타일 제외)
-- 감사 대상: `src/` (React 19) + `src-tauri/src/` (Rust + Tauri 2) — 현행 네이티브 에디션. `legacy/python/`은 스펙 대조용 참조로만 사용
-- 코드 수정 없음. 감사 리포트만 작성
-
----
+- 감사 기준일: 2026-12-24 (UTC)
+- 감사 범위: `crates/core` + `crates/desktop` (Rust + GPUI 네이티브 에디션, v11.0.0). `legacy/python`은 참조 구현으로만 취급하고 결함 판정에는 사용하지 않았다.
+- 작업 제약: 1차 감사는 제품 코드를 수정하지 않고 보고서만 작성했다. 이후 사용자 지시로 11건 전부를 수정하고 동일 방식으로 2차 감사를 수행했다(§10 참조).
+- 표기: 심각도(Critical/High/Medium/Low)는 실제 영향 기준, 수정 우선순위는 별도 기재. 신뢰도는 Confirmed(구체적 실행 경로로 확인) / Likely(코드 근거 강함, 실행 재현 제약)로만 분류하고 가설은 §5에 분리했다.
 
 ## 1. Executive Summary
 
-프로젝트는 Python/PyQt6 구현을 Rust + Tauri 2로 이전 중인 상태다. 백엔드 로직(DB 읽기/쓰기, Vault, Import/Export, Action Palette)은 Rust로 이식되어 있고 단위 테스트도 갖춰져 있으나, **Tauri IPC·UI에 연결된 것은 읽기 명령 + 클립보드 캡처뿐**이다. 즉 현재 빌드되는 앱은 "캡처 + 읽기 전용 뷰어"이며, 쓰기·Vault·가져오기/내보내기·단축키·자동 업데이트는 코드로만 존재한다.
+전체 상태는 동작하는 제품이나 조용히 실패하는 경로가 몇 개 있다. 캡처·검색·보관함·가져오기 같은 핵심 흐름은 코드상으로 완결되어 있고, 과거 감사 후속 조치(트랜잭션 롤백, 내부 복사 가드, SSRF 차단, FTS 폴백 등)가 코드에 반영되어 있다. 그러나 이번 감사에서 실제 존재하는 문제 11건을 확인했다.
 
-- 전체 위험도: **Needs Work (상당 부분 손봐야 함)**
-- 데이터 손상/유실 가능성: **있다.** 다만 대부분은 아직 IPC에 노출되지 않은 백엔드 함수에 국한된다. Production 도달 가능한 경로(캡처 파이프라인, DB open)에도 중간 수준의 문제 2건이 있다.
-- 가장 먼저 수정해야 할 영역: (1) IPC 노출 범위 결정(읽기 전용 유지 vs 쓰기 연결 — 현재 어중간), (2) Vault 변경·해제 경로의 트랜잭션/상태 버그, (3) Python↔Rust JSON 호환 단절과 마이그레이션 부재.
+가장 중요한 문제는 세 가지다. 첫째, FILE 항목의 복사·붙여넣기가 파일 드롭(CF_HDROP)이 아니라 줄바꿈 경로 텍스트로 클립보드에 쓰인다. 둘째, DB를 읽기·쓰기로 열지 못하면 조용히 읽기 전용으로 떨어지고 앱은 정상처럼 계속 실행되어 모든 쓰기가 실패한다. 셋째, 보안 보관함 비밀 복사가 30초 조건부 삭제에만 의존하고 종료 시 클립보드를 지우지 않으며 읽기 실패 시 비밀을 남긴다. 데이터 손상 가능성은 가져오기 전 백업이 WAL 모드에서 파일 복사로 수행된다는 점에서 현실적이다.
 
-가장 중요한 문제 5개:
-
-1. `paste_last`가 파이프라인과 다른 `InternalWriteGuard` 인스턴스를 만들어 내부복사 가드가 영원히 동작하지 않고, 순서도 pinned-first라 "가장 최근"이 아님 ([ISSUE-001])
-2. `change_master_password`가 수동 `BEGIN/COMMIT` + `ROLLBACK` 없음 + 손상 행 silent skip + `.unwrap()` 패닉 + `UPDATE settings`로 키 분실 시 보관함 전체 잠금 ([ISSUE-002])
-3. Rust Fernet `encrypt`의 IV가 `SHA256(타임스탬프‖평문)` 결정값 — CSPRNG 미사용, 동일 초·동일 평문은 동일 토큰 (Python `cryptography`는 `os.urandom`) ([ISSUE-003])
-4. `unlock()` 실패가 `fernet/is_unlocked`를 초기화하지 않아 이전 잠금해제 상태가 그대로 남음 — CLAUDE.md 계약 위반 ([ISSUE-004])
-5. Rust JSON 포맷(`history`)이 Python 포맷(`items`)과 달라 크로스 임포트 불가 + 컬렉션 remap·백업·파일 시그니처 복원 누락 ([ISSUE-006])
-
----
+치명적(Critical) 데이터 유실·대규모 장애로 단정할 근거는 찾지 못했다. High 3건, Medium 5건, Low 3건이며, 모두 아래에 실행 경로와 반증 검토를 붙였다.
 
 ## 2. Project Understanding
 
-### 목적
+목적은 Windows에서 복사한 모든 것을 자동 저장하고 다시 찾아 쓰는 것이다. 두 사용 장면이 비중이 같다: 작업 중 붙여넣기(미니 창 `Alt+V`, 최근 항목 `Ctrl+Shift+Z`)와 보관·정리(메인 창의 검색·컬렉션·메모·북마크·고정).
 
-Windows용 클립보드 매니저. 복사한 텍스트/이미지/파일을 저장·분류·검색하고, 태그·컬렉션·스니펫·보안 보관함·자동 액션을 제공한다. Python/PyQt6 클래식 에디션을 Rust + Tauri 2 네이티브 에디션으로 이전 중이며, SQLite WAL DB 바이너리 호환을 목표로 한다.
+구조는 단순하다. `crates/core`가 UI 독립 로직(DB, 클립보드 파이프라인, 붙여넣기, 보관함, 가져오기·내보내기, 업데이터, 경로, 서비스)을 제공하고, `crates/desktop`이 GPUI 셸(단축키·트레이·창), 메인·미니·휴지통·변환·보관함 뷰, 백그라운드 작업(`jobs`), 순차 저장(`Saver`)을 담당한다. UI 간 공유 로직은 `services.rs`에 있고 백그라운드 변화는 `AppEvent`로 전달된다.
 
-### Entrypoint·핵심 모듈·데이터 저장·의존성
+실행 흐름은 `crates/desktop/src/main.rs`에서 시작한다. 단일 인스턴스를 확보하고 DB 경로를 해석한 뒤 `services::open_app_state`로 DB를 열고 GPUI 앱을 부팅한다. 클립보드 캡처는 `services::start_capture`가 메시지 전용 창(`WM_CLIPBOARDUPDATE`) 리스너를 띄우고 `ClipboardPipeline::process_event`가 FILE → 이미지 → 텍스트 순으로 읽어 DB에 저장한다. 내부 쓰기(복사·팔레트·보관함·최근 붙여넣기)는 공유 `AppState.write_guard`에 표시한 뒤 기록하므로 파이프라인이 자신의 메아리를 건너뛴다.
 
-| 구분 | 내용 |
-|---|---|
-| 진입점 (네이티브) | [main.rs](C:\twbeatles-repos\smartclipboard\src-tauri\src\main.rs) → [lib.rs `run()`](C:\twbeatles-repos\smartclipboard\src-tauri\src\lib.rs) (tray + DB open + clipboard listener + IPC 등록) |
-| 진입점 (프론트) | [main.tsx](C:\twbeatles-repos\smartclipboard\src\main.tsx) → [App.tsx](C:\twbeatles-repos\smartclipboard\src\App.tsx) / [MiniApp.tsx](C:\twbeatles-repos\smartclipboard\src\MiniApp.tsx) |
-| 캡처 | [clipboard/win32.rs](C:\twbeatles-repos\smartclipboard\src-tauri\src\clipboard\win32.rs) (`WM_CLIPBOARDUPDATE` 리스너) → [clipboard/pipeline.rs](C:\twbeatles-repos\smartclipboard\src-tauri\src\clipboard\pipeline.rs) (FILE → IMAGE → TEXT 우선순위) |
-| 저장 | [database/](C:\twbeatles-repos\smartclipboard\src-tauri\src\database) (`connection.rs` 단일 `Mutex<Connection>`, `history_writer.rs`, `history_reader.rs`, `search_reader.rs` FTS5, `catalog_*.rs`, `file_paths.rs`) |
-| 보안 보관함 | [vault/fernet.rs](C:\twbeatles-repos\smartclipboard\src-tauri\src\vault\fernet.rs) (PBKDF2 480k + Fernet 직접 구현), [vault/manager.rs](C:\twbeatles-repos\smartclipboard\src-tauri\src\vault\manager.rs) |
-| 쓰기/붙여넣기 | [paste/mod.rs](C:\twbeatles-repos\smartclipboard\src-tauri\src\paste\mod.rs) (`SendInput` Ctrl+V), [import_export/mod.rs](C:\twbeatles-repos\smartclipboard\src-tauri\src\import_export\mod.rs), [action_palette/mod.rs](C:\twbeatles-repos\smartclipboard\src-tauri\src\action_palette\mod.rs) |
-| IPC (전부) | `history_list/detail/search`, `collections_list`, `snippets_list`, `settings_get_all`, `trash_list`, `vault_status`, `hide_mini_window`, `paste_last_command` — 쓰기 명령 0건 ([commands/mod.rs](C:\twbeatles-repos\smartclipboard\src-tauri\src\commands\mod.rs)) |
-| DB | SQLite WAL, FTS5 `history_fts` + 3 트리거, 테이블 `history/deleted_history/collections/snippets/copy_rules/secure_vault/settings` |
-| 외부 의존 | Tauri 2, rusqlite(bundled), image(png), regex, sha2/hmac/pbkdf2/aes/cbc/base64/getrandom/zeroize, React 19, `@tauri-apps/api` |
+저장 방식은 단일 `Mutex<Connection>` SQLite(`clipboard_history_v6.db`, WAL, FTS5)이며 모든 접근이 `with_conn`을 통한다. 쓰기 단위는 `with_write`(`BEGIN IMMEDIATE`/`COMMIT`, 실패 시 롤백)이다. 보안 보관함은 PBKDF2-HMAC-SHA256 480,000회 + Fernet(AES-128-CBC, OS CSPRNG IV)이며 마스터 비밀번호 변경은 단일 트랜잭션으로 재암호화한다. 가져오기 전 파일 복사 백업, 휴지통 7일 만료, `max_history` 상한(기본 500, 고정 제외)이 retention을 이룬다.
 
-### 핵심 실행 흐름
-
-`WM_CLIPBOARDUPDATE → window_proc CALLBACK → pipeline.process_event (100ms sleep) → privacy/pause 확인 → FILE(CF_HDROP) → IMAGE(CF_DIB→PNG) → TEXT(1MiB 제한·가드·copy_rules·classify) → db.add_item (중복 시 row 갱신) → history_changed emit → React 재조회`
-
-읽기 흐름: `React tauriInvoke → commands → db.list_history/search_items → HistoryItem[]`
-
-쓰기 흐름: **없음.** 백엔드 함수(`add_collection`, `soft_delete`, `add_secret`, `execute_action`, `import_from_json` 등)는 IPC에 등록되지 않아 프로덕션에서 호출자가 없다. 프론트도 "읽기 전용 호환 모드 (M-C)" 배지를 표시한다.
-
----
+외부 의존성은 링크 제목 가져오기(ureq HTTPS)와 서명 업데이트 피드(Ed25519 + SHA-256)뿐이며, 나머지는 로컬 동작이다. OS 호환성은 Windows 10/11 전용이고 Win32 API를 직접 호출한다.
 
 ## 3. Audit Coverage & Limitations
 
-### 실제 확인한 모듈 (전수 열람)
+확인한 모듈은 엔트리포인트·상태·DB 연결·스키마·히스토리 읽기/쓰기·검색·파일 경로·클립보드 읽기/쓰기·파이프라인·내부 가드·붙여넣기·서비스·보관함 매니저·Fernet·가져오기·내보내기·제목 가져오기·업데이터 매니페스트/플로우·경로·CLI·셸·작업·세이버·단일 인스턴스이다.
 
-`lib.rs`, `app_state.rs`, `commands/mod.rs`, `errors.rs`, `clipboard/{pipeline,win32,internal_guard,image_reader,file_reader,copy_rules,classifier}.rs`, `database/{connection,history_writer,history_reader,search_reader,catalog_writer,file_paths,models}.rs`, `vault/{fernet,manager}.rs`, `import_export/mod.rs`, `paste/mod.rs`, `action_palette/mod.rs`, `paths/mod.rs`, `App.tsx`, `MiniApp.tsx`(호출부), `tauri.conf.json`, `Cargo.toml`, `docs/NATIVE_PARITY_MATRIX.md`, `README.md`, `claude.md`, `.gitignore`, 레거시 대조용 `json_codec.py/manager.py`, `db_parts/search/schema.py`.
+분석 도구는 CodeGraph MCP(`codegraph_explore`)를 우선 사용했고, 반환된逐어 소스를 이미 읽은 것으로 취급한 뒤 핵심 파일은 직접 전문을 읽어 교차 검증했다. 호출자·호출 대상은 CodeGraph의 blast-radius와 `search`로 확인했다. 기존 테스트 파일 목록(12개 코어 테스트 스위트)은 확인했으나 내용은 전수 실행하지 않았다.
 
-### CodeGraph 호출 관계 분석
+수행한 테스트는 `cargo test -p smartclipboard-core` 1회이며, 컴파일 중 툴체인 자체가 충돌해 결과를 얻지 못했다. 실패 원인은 프로젝트 코드가 아니라 `typenum` 크레이트 컴파일 중 `rustc`의 `STATUS_STACK_BUFFER_OVERRUN(0xc0000409)`이다. 따라서 아래 신뢰도 표기는 코드 실행 경로 기준이며 테스트 그린 claims는 이번 감사에서 재확인하지 못했다.
 
-- CodeGraph CLI 사용: `codegraph status`, `explore "clipboard pipeline entrypoint"`, `explore "rust tauri Database add_item history_writer"` — 3회 실행됨.
-- 결과: 인덱스가 **레거시 Python 전용**(195 files, python 191, rust 0)으로 stale. 네이티브 호출관계(caller/callee/impact)는 CodeGraph로 얻지 못하고 ripgrep + 직접 열람으로 대체했다. 아래 영향 범위는 직접 확인한 호출자 기준이다.
+미확인 영역은 실제 Windows 클립보드·단축키·트레이·붙여넣기 동작, 네트워크(제목 가져오기·업데이트 피드) 실측, 대용량 DB·장시간 상주·멀티스레드 경합 재현, FTS 구버전 DB 실물 마이그레이션, 백업 복원 실측이다. 운영 DB(`clipboard_history_v6.db` 계열)는 열거나 수정하지 않았다.
 
-### 실행한 테스트
+## 4. Findings
 
-- `cargo test` (일반 + `--offline`): **미실행.** 의존성 미캐시 + 샌드박스 네트워크 차단(TLS `SEC_E_NO_CREDENTIALS`)으로 크레이트 다운로드 실패. 문 claims("Rust 30건 통과")를 검증하지 못했다.
-- `npm run typecheck`: **미실행.** 샌드박스 CWD 문제(`EISDIR ... lstat 'C:'`, UNC 경로)로 node 기동 실패. 코드 문제가 아니다.
-- `git status`: **미실행.** `dubious ownership`으로 차단. git 설정을 건드리지 않았다.
-- 루트 잔재 DB 읽기(`.tmp-unittest` 스크래치 스크립트, 실행 후 삭제): `history_count = 0`, 테이블은 v6 풀셋. 실사용자 데이터 아님을 확인했고 스크래치 파일은 제거했다.
-- 실행했다고 쓰지 않는다: 위 3종은 모두 미실행이며, 본문의 모든 이슈 근거는 코드 열람 + 검색 결과뿐이다.
+### [ISSUE-001] FILE 항목 복사·붙여넣기가 파일 드롭이 아니라 경로 텍스트로 기록된다
 
-### 확인하지 못한 환경/외부 서비스
+- 위치: `crates/core/src/paste/mod.rs:99` `copy_item`, `:126` `paste_item`, `:143` `paste_last` / 호출자 `crates/desktop/src/main_window.rs:439`, `crates/desktop/src/mini.rs:228`, `crates/desktop/src/shell.rs:157`
+- 심각도 및 우선순위: High / 수정 우선순위 1위
+- 신뢰도: Confirmed
+- 문제 및 발생 조건: FILE 타입 행을 복사하거나 미니 창에서 붙여넣거나 `Ctrl+Shift+Z`로 붙여넣으면 항상 발생한다. `copy_item`은 IMAGE만 분기하고 나머지를 전부 `write_clipboard_text(&detail.content)`로 처리하므로, FILE의 줄바꿈 경로 목록이 `CF_UNICODETEXT`로만 올라간다. `paste_last`도 `latest.content`를 텍스트로만 쓴다. FILE 복원용 `CF_HDROP` 쓰기 함수는 코드베이스에 없다(읽기는 `file_reader.rs`에만 있다).
+- 실제 영향: 탐색기에 파일을 붙여넣을 수 없고 텍스트 편집기에 경로 목록이 붙는다. 사용자는 파일이 복사된 것으로 보이지만 의도한 동작이 아니다.
+- 코드·테스트 근거: `copy_item`의 else 분기가 FILE을 따로 처리하지 않는다. `file_image_tests.rs:88`은 `copy_item` 호출을 포함하지만 FILE 드롭 검증을 하지 않는다(테스트 제목·본문상 텍스트/이미지 중심).
+- 반증 검토 및 보호 장치: 캡처 경로(`pipeline.rs:49`)는 `CF_HDROP` 읽기를 정상 수행하므로 저장 자체는 정확하다. `latest_paste_candidate`가 `type != 'IMAGE'`라 FILE을 포함하는 점은 의도와 맞지만 쓰기 형식이 뒤따르지 않는다.
+- 호출 관계 및 영향 범위: 메인 창 복사, 미니 창 붙여넣기, 글로벌 최근 붙여넣기 전부 같은 `copy_item`/텍스트 쓰기를 공유하므로 한 곳을 고치면 세 경로가 함께 고쳐진다.
+- 권장 수정 방향: FILE 분기를 신설해 `CF_HDROP`(`DROPFILES`) 구성으로 쓰고, 실패 시 텍스트로 조용히 떨어지지 말고 오류를 반환한다. 존재하지 않는 경로의 부분 복원 정책(레거시의 부분 복원/경고 문구)을 그대로 이식한다.
+- 회귀 테스트: 존재하지 않는 경로 1개 + 존재하는 파일 1개로 FILE 행을 만들고 복사한 뒤 클립보드 형식이 `CF_HDROP`이며 가용 경로 1개만 담기는지, 전부 없으면 클립보드를 건드리지 않고 오류를 내는지 확인한다.
 
-실제 Windows 클립보드 이벤트, Tauri 윈도우 실행, Python↔Rust 실DB 공유 구동, 릴리즈 서명/업데이트 서버, Linux/macOS(네이티브는 `std::os::windows` 사용으로 Windows 전용 설계 — 컴파일 자체가 Windows-only).
+### [ISSUE-002] DB 읽기·쓰기 오픈 실패 시 조용히 읽기 전용으로 전환된다
 
----
+- 위치: `crates/core/src/services.rs:25` `open_app_state` / 호출자 `crates/desktop/src/main.rs:48`
+- 심각도 및 우선순위: High / 수정 우선순위 2위
+- 신뢰도: Confirmed
+- 문제 및 발생 조건: `Database::open_read_write`가 실패(잠금·권한·손상·스키마 오류)하면 `or_else`로 즉시 읽기 전용 DB를 연다. 호출자는 성공으로 간주하고 앱을 계속 부팅한다. 이후 모든 쓰기는 오류가 되지만 UI는 정상처럼 보인다.
+- 실제 영향: 저장이 안 되는데 수집 중처럼 보이는 상태가 된다. `purge_expired_trash` 실패는 경고 로그뿐이다.
+- 코드·테스트 근거: `open_app_state` 본문이 폴백을 한 줄로 처리한다. `main.rs`는 양쪽 다 실패할 때만 종료한다. 읽기 전용 연결이 쓰기 시도에 어떤 오류를 내는지 단언하는 테스트는 찾지 못했다.
+- 반증 검토 및 보호 장치: 일시적 잠금에서 앱을 살리려는 의도로 보인다. 그러나 읽기 전용 진입을 사용자에게 알리는 분기나 쓰기 전 모드 검사가 없다.
+- 호출 관계 및 영향 범위: 부팅 시 1회 결정이 이후 모든 캡처·편집·가져오기·보관함 쓰기에 영향을 준다.
+- 권장 수정 방향: 폴백을 유지하려면 진입 시 트레이·메인 창에 읽기 전용 배너를 반드시 띄우고 캡처를 중단하거나, 폴백을 제거하고 부팅 실패 메시지로 종료한다. 둘 중 하나이며 침묵 유지는 안 된다.
+- 회귀 테스트: 쓰기 불가 DB 경로(읽기 전용 파일 또는 잠금 DB)로 부팅해 읽기 전용 배너 또는 종료가 발생하는지, 쓰기 시도 1건이 조용한 성공이 아닌지 확인한다.
 
-## 4. High-Risk Issues
+### [ISSUE-003] 보안 보관함 비밀의 30초 삭제가 실패하면 비밀이 클립보드에 남고 종료 시도 지우지 않는다
 
-### [ISSUE-001] paste-last의 가드·순서 3중 결함
+- 위치: `crates/core/src/services.rs:97` `copy_secret` / `crates/desktop/src/shell.rs:173` `Command::Quit`
+- 심각도 및 우선순위: High / 수정 우선순위 1위
+- 신뢰도: Confirmed
+- 문제 및 발생 조건: 복사는 성공해도 삭제 스레드가 30초 뒤 `read_clipboard_text()` 1회로 비교한다. 클립보드가 다른 앱에 잠겨 `None`이면 삭제가 영구히 건너뛰어진다. 재시도가 없다. 종료 경로는 `vault.lock()`만 하고 클립보드를 지우지 않는다.
+- 실제 영향: 민감 문자열이 클립보드에 무기한 남을 수 있다. 사용자가 30초 안에 복사물을 바꿨다가 다시 같은 비밀을 복사하면 조건부 삭제로 지워지는 오삭제도 이론상 가능하나 빈도는 낮다.
+- 코드·테스트 근거: `copy_secret` 본문과 `Quit` 분기(세이버 플러시 + 보관함 잠금, 클립보드 처리 없음)로 확인했다. 레거시는 종료 시 무장 클립보드 삭제를 했으나 네이티브 종료 경로에는 대응 코드가 없다.
+- 반증 검토 및 보호 장치: 클립보드가 여전히 비밀과 같을 때만 지우는 조건부 삭제 자체는 올바른 방향이다. 문제는 1회 시도·종료 미처리이다.
+- 호출 관계 및 영향 범위: 보관함 복사 버튼 1곳에서 시작되지만 결과는 OS 전역 클립보드에 남는다.
+- 권장 수정 방향: 삭제 스레드에 수회 재시도(예: 30초 + 이후 수분간 간격 재확인)를 넣고, 종료 시 무장된 비밀이 남아 있으면 즉시 삭제한다. 무장 상태(비밀 해시 + 만료)를 `AppState`에 두고 종료·재복사 시 참조한다.
+- 회귀 테스트: 클립보드가 잠긴 상태에서 복사 후 잠금이 풀리면 다음 재시도가 삭제하는지, 종료 시 클립보드가 비밀이면 비워지는지, 다른 내용이면 건드리지 않는지 확인한다.
 
-- **위치:** [commands/mod.rs:57-60](C:\twbeatles-repos\smartclipboard\src-tauri\src\commands\mod.rs), [paste/mod.rs:69-86](C:\twbeatles-repos\smartclipboard\src-tauri\src\paste\mod.rs)
-- **우선순위:** High
-- **신뢰도:** Confirmed
-- **문제:** (a) `paste_last_command`가 매 호출마다 `InternalWriteGuard::new()`를 생성한다. 리스너 파이프라인이 가진 guard와 다른 인스턴스이므로 `mark_internal` 표시를 파이프라인이 절대 인식하지 못한다. (b) `mark_internal(seq + 1)`로 다음 시퀀스 번호를 추측한다. (c) `list_history(1)`은 `pinned DESC` 정렬이라 고정 항목이 있으면 "가장 최근 복사"가 아니라 고정 항목을 붙여넣는다 (CLAUDE.md 계약: `timestamp DESC, id DESC`, pinned 무관).
-- **발생 조건:** `paste_last_command` 호출 시 항상. 성공 시 클립보드에 쓴 내용이 내부복사로 인식되지 않아 캡처 파이프라인이 중복 row로 재수집한다.
-- **영향:** 붙여넣기 대상 오류 +511 히스토리 오염(중복/갱신 row).
-- **근거:** `commands/mod.rs:58`의 fresh guard, `paste/mod.rs:74`의 `seq + 1`, `history_reader.rs:17`의 `ORDER BY pinned DESC, ...`.
-- **반증 확인:** 파이프라인 측 `is_internal`은 정상 구현이나 인스턴스가 달라 도달 불가. `GetClipboardSequenceNumber`가 단조 증가한다는 가정도 코드에 없고 추측값이다. 전역 단축키 미등록(§5 G-2)으로 현재 UI에서 호출자는 없으나, IPC에 노출된 순간 발현한다.
-- **호출/영향 범위:** caller 없음(미사용 IPC) → callee `list_history`, `write_clipboard_text`, `simulate_ctrl_v`. 수정 시 `lib.rs`의 guard 공유 구조와 함께 봐야 한다.
-- **권장 수정 방향:** 파이프라인과 같은 `Arc<InternalWriteGuard>`를 `AppState`에 보관해 공유. 표시 시점은 쓰기 **후** 실제 시퀀스 + 내용 해시로 확정. `paste_last` 조회는 pinned-first가 아닌 `timestamp DESC, id DESC` 전용 쿼리 사용. IMAGE면 텍스트가 아니라 실패가 아니라 이미지 복원/스킵 정책을 명시.
-- **필요한 회귀 테스트:** (Unit) 공유 guard에서 mark→is_internal 매칭. (Integration) `paste_last` 후 파이프라인이 해당 이벤트를 스킵함. (Regression) pinned 항목 존재 시에도 가장 최근 timestamp 항목을 선택함.
+### [ISSUE-004] 가져오기 전 백업이 WAL 상태에서 일반 파일 복사로 수행된다
 
-### [ISSUE-002] 비밀번호 변경 트랜잭션·오류 처리 결함
+- 위치: `crates/core/src/import_export/mod.rs:180` `backup_before_import`
+- 심각도 및 우선순위: High / 수정 우선순위 2위
+- 신뢰도: Confirmed(복원 실패까지는 미실측이므로 영향 상한은 Likely로 취급)
+- 문제 및 발생 조건: 가져오기(JSON/CSV)마다 `.db` 파일 1개를 `fs::copy`로 복사한다. DB는 WAL 모드이며 연결이 열린 상태에서 `-wal`/`-shm` 체크포인트 없이 본 파일만 복사한다.
+- 실제 영향: 백업 파일이 최신 트랜잭션을 빠뜨리거나 복원 시 무결성 검사에 걸릴 수 있다. 백업이 있다는 표시와 달리 복원이 안 되는 상태가 된다.
+- 코드·테스트 근거: 백업 함수가 복사 1회이며 WAL 언급이 없다. 레거시는 SQLite 백업 API를 썼다. 가져오기 트랜잭션 자체는 단일 트랜잭션으로 올바르다.
+- 반증 검토 및 보호 장치: 가져오기 본 트랜잭션의 원자성은 별개로 올바르다. 백업 실패가 가져오기를 막지 않는다는 주석도 있다. 그러나 백업 성공 시 복원 가능하다는 보장은 없다.
+- 호출 관계 및 영향 범위: JSON·CSV 가져오기 진입점 모두가 같은 함수를 공유한다.
+- 권장 수정 방향: SQLite 온라인 백업 API(또는 쓰기 잠금 하 체크포인트 후 3파일 세트 복사)로 교체하고, 복원 스모크 테스트를 추가한다. 어려우면 백업 파일명에 `-wal` 포함 여부를 검증하는 경고를 둔다.
+- 회귀 테스트: WAL에 미체크포인트 쓰기가 있는 DB에서 가져오기를 실행한 뒤 백업 파일을 별도 연결로 열어 최신 행이 있는지, `PRAGMA integrity_check`가 통과하는지 확인한다.
 
-- **위치:** [vault/manager.rs:150-237](C:\twbeatles-repos\smartclipboard\src-tauri\src\vault\manager.rs) (`change_master_password`)
-- **우선순위:** High
-- **신뢰도:** Confirmed
-- **문제:** (a) `conn.execute("BEGIN TRANSACTION")` 후 수동 `COMMIT`인데 에러 시 `ROLLBACK`이 없다. 중간 `encrypt` 실패 시 커넥션이 트랜잭션에 갇히고(`Mutex<Connection>` 단일 연결이라 이후 모든 DB 호출이 실패), 부분 반영 상태가 남는다. (b) 복호화 실패 행을 `warn!` 후 **조용히 제외**한다 — 해당 비밀은 새 키로 재암호화되지 않아 사실상 분실된다. (c) 기존 salt 디코딩에 `.unwrap()`(167행 인근)이 있어 손상된 salt에서 스레드 패닉. (d) salt/verification 갱신을 `UPDATE ... WHERE key=`로 수행해 키 행이 없으면 0행 갱신·무에러로 지나간다 — 데이터는 새 키, 검증값은 옛 키 상태가 되어 보관함 전체 잠금(lockout). (e) 새 비밀번호 길이 검증이 없다(`set_master_password`의 8자 규칙 미적용).
-- **발생 조건:** 손상 행 존재, salt 손상, settings 키 분실, 짧은 새 비밀번호.
-- **영향:** 비밀 분실 ~ 보관함 전체 접근 불가. 단일 `Mutex` 연결이라 (a)는 앱 전체 DB 마비로 확산한다.
-- **근거:** 코드 직접 확인. Python 계약("원자적 재암호화")과 정면 배치.
-- **반증 확인:** `rusqlite` 트랜잭션 헬퍼 미사용을 확인. `UPDATE` 반환 row count를 검사하지 않음을 확인. 현재 `VaultManager`를 생성하는 프로덕션 호출자가 없어(§5 G-1) 도달은 테스트·향후 IPC에 한정 — 그래서 Critical이 아니라 High.
-- **호출/영향 범위:** caller는 테스트만. callee `derive_key`, `Fernet::{decrypt,encrypt}`, `db.get_setting/with_conn`.
-- **권장 수정 방향:** `conn.transaction()` + RAII 커밋, 실패 시 전체 롤백. 손상 행은 skip이 아니라 전체 실패(원자성) 또는 호출자 선택 옵션. `.unwrap()` 제거. `INSERT OR REPLACE`로 salt/verification 갱신. 새 비밀번호에 set과 동일한 정책 적용.
-- **필요한 회귀 테스트:** (Unit) 중간 encrypt 실패 주입 시 전체 롤백 + 기존 키로 전 행 복호화 가능. (Unit) 손상 salt에서 패닉이 아니라 `Err`. (Unit) settings 키 삭제 상태에서 변경 후 unlock→전 행 복호화 성공. (Unit) 8자 미만 새 비밀번호 거부.
+### [ISSUE-005] 보관함 경로의 뮤텍스 `unwrap()`이 패닉 경로를 만든다
 
-### [ISSUE-003] Fernet encrypt의 결정적 IV
+- 위치: `crates/core/src/vault/manager.rs:272` `add_secret`, `:292` `get_secret` (`self.fernet.lock().unwrap()`)
+- 심각도 및 우선순위: Medium / 수정 우선순위 3위
+- 신뢰도: Confirmed
+- 문제 및 발생 조건: 같은 파일의 `lock()`·`touch()`·`is_unlocked`은 `if let Ok`로 독성(poison)에 관대하지만, 비밀 추가·조회만 `unwrap`한다. 이전 보관함 작업이 패닉으로 뮤텍스를 오염시킨 뒤 다음 조회가 오면 프로세스가 패닉한다.
+- 실제 영향: 가용성 문제이며 `AGENTS.md`의 Vault 경로 `unwrap` 금지 규칙과 정면으로 어긋난다. 저장 데이터 문제가 아니라 잠금 상태 문제이다.
+- 코드·테스트 근거: 행 번호 그대로 확인했다. 정상 경로 테스트(`vault_lifecycle_tests`)는 독성 상태를 다루지 않는다.
+- 반증 검토 및 보호 장치: 독성은 앞선 패닉이 있어야 발생하므로 평시에는 닿지 않는다. 그러나 보관함 패닉 1회가 이후 모든 비밀 조회를 죽게 만든다.
+- 호출 관계 및 영향 범위: `services::copy_secret` → `get_secret`이 대표 경로이며 UI 보관함 조회도 같은 함수를 탄다.
+- 권장 수정 방향: `map_err`로 `AppError::Internal`을 반환하고 호출자는 기존 오류 토스트 경로를 탄다.
+- 회귀 테스트: 뮤텍스를 의도적으로 오염시킨 뒤 `get_secret`이 패닉이 아니라 `Err`를 내는지 확인한다.
 
-- **위치:** [vault/fernet.rs:117-134](C:\twbeatles-repos\smartclipboard\src-tauri\src\vault\fernet.rs) (`encrypt`)
-- **우선순위:** High
-- **신뢰도:** Confirmed
-- **문제:** IV 난수 대신 `SHA256(타임스탬프‖평문)[0..16]`을 사용한다. 같은 초에 같은 평문을 암호화하면 토큰이 완전히 동일하고, IV가 예측 가능하다. `getrandom` 크레이트는 이미 의존성에 있고 salt 생성에 쓰므로 의도된 선택이 아니라 구현 오류로 보인다.
-- **발생 조건:** Rust `encrypt`로 암호화하는 모든 행. 동일 비밀을 1초 안에 두 번 저장하면 토큰 동일.
-- **영향:** 평문 동일성 노출, 선택 평문 공격 내성 저하. 복호화 호환성 자체는 깨지지 않아 탐지가 늦는다.
-- **근거:** 코드 직접 확인. Python `cryptography.Fernet`은 `os.urandom(16)` 사용 — "상호운용" 테스트는 통과해도 보안 속성은 동등하지 않다.
-- **반증 확인:** 타임스탬프가 초 단위라 충돌 윈도우가 현실적임을 확인. 현재 Rust `encrypt`의 프로덕션 호출자는 없음(Vault IPC 미노출) — High로 두되 Critical로 올리지 않은 이유.
-- **호출/영향 범위:** `manager.rs`의 `set_master_password/add_secret/change_master_password`가 callee. 토큰 포맷 자체는 표준이라 수정 후에도 복호화 호환 유지.
-- **권장 수정 방향:** 기본 IV를 `getrandom` 16바이트로 생성. 결정적 IV가 필요한 테스트 벡터는 `iv_opt` 인자로만 주입.
-- **필요한 회귀 테스트:** (Unit) 같은 평문 2회 암호화 시 토큰 상이. (Interop) Rust 암호문 Python 복호화 + Python 암호문 Rust 복호화 유지. (Regression) 초 경계 양쪽에서 IV 중복 없음(100회 암호화 후 토큰 집합 크기 = 100).
+### [ISSUE-006] Fernet 암호화의 CSPRNG 실패가 `expect` 패닉이다
 
-### [ISSUE-004] unlock 실패 시 잠금 상태 미초기화
+- 위치: `crates/core/src/vault/fernet.rs:125` `encrypt`
+- 심각도 및 우선순위: Medium / 수정 우선순위 3위
+- 신뢰도: Confirmed
+- 문제 및 발생 조건: IV용 `getrandom::fill` 실패 시 `expect`로 패닉한다. 호출자인 보관함 설정·비밀번호 변경·비밀 추가는 전부 이 경로를 탄다.
+- 실제 영향: 희귀하지만 복구 불가능한 충돌이며 암호화 경로의 오류 계약(`Result`)을 깬다.
+- 코드·테스트 근거: 주석은 CSPRNG 사용을 명시했으나 실패 분기가 `expect`이다. 같은 파일의 `derive_key` 실패는 정상적으로 `Err`를 낸다.
+- 반증 검토 및 보호 장치: OS 난수 실패 자체는 극히 드물다. 그러나 규칙상 암호 경로 패닉은 없어야 한다.
+- 호출 관계 및 영향 범위: 보관함 생성·재암호화·추가 전부에 영향한다.
+- 권장 수정 방향: `map_err`로 `AppError::Crypto`를 반환한다.
+- 회귀 테스트: 난수 주입 실패를 가정한 단위 테스트에서 `Err`를 내는지 확인한다(실제 OS 실패 재현 불필요).
 
-- **위치:** [vault/manager.rs:106-148](C:\twbeatles-repos\smartclipboard\src-tauri\src\vault\manager.rs) (`unlock`)
-- **우선순위:** High
-- **신뢰도:** Confirmed
-- **문제:** 비밀번호 불일치(`Ok(false)`) 경로에서 `self.fernet`/`is_unlocked`를 건드리지 않는다. 이전에 잠금해제된 상태에서 틀린 비밀번호로 `unlock`을 호출하면 반환값은 "실패"인데 내부는 여전히 잠금해제 상태로 남는다.
-- **발생 조건:** unlock 성공 이력이 있는 세션에서 틀린 비밀번호로 재호출.
-- **영향:** 호출자가 `Ok(false)`를 "잠김"으로 믿고 분기하면 보안 판단 오류. CLAUDE.md §3 "unlock() 실패 시 fernet/is_unlocked 반드시 함께 초기화" 계약 위반.
-- **근거:** 137–147행 `match ... _ => Ok(false)`에 상태 리셋 없음. `lock()` 메서드는 존재하므로 호출 누락이 확정적.
-- **반증 확인:** `is_unlocked()`의 타임아웃 자동잠금과 무관한 경로임을 확인. 프로덕션 호출자 없음(테스트·향후 IPC만) — High 유지.
-- **호출/영향 범위:** `VaultManager` 내부 상태. 수정 시 `set_master_password` 성공 경로와 대칭되게.
-- **권장 수정 방향:** 실패 분기에 `self.lock()` 호출(또는 `fernet=None` + `is_unlocked=false` 직접 설정).
-- **필요한 회귀 테스트:** (Unit) unlock 성공 → 틀린 비밀번호 unlock(`Ok(false)`) → `is_unlocked()==false` + `get_secret` 실패.
+### [ISSUE-007] 클립보드 리스너 콜백이 메시지 펌프를 100ms 이상 막는다
 
-### [ISSUE-005] 휴지통 복원 시 컬렉션·FILE 메타데이터 손실
+- 위치: `crates/core/src/clipboard/win32.rs:187` `window_proc`, `:222` `start_clipboard_listener` / `crates/core/src/clipboard/pipeline.rs:34` `process_event`
+- 심각도 및 우선순위: Medium / 수정 우선순위 4위
+- 신뢰도: Confirmed
+- 문제 및 발생 조건: `WM_CLIPBOARDUPDATE`가 오면 윈도우 프로시저가 `process_event`를 동기 호출하고, 그 안에서 100ms 슬립 후 클립보드 읽기·DB 쓰기까지 수행한다. 그 동안 리스너 스레드의 `GetMessage`/`DispatchMessage` 루프는 다음 메시지를 처리하지 못한다.
+- 실제 영향: 빠른 연속 복사 시 지연·합침이 생길 수 있다. 단일 `Mutex<Connection>`과 겹치면 지연이 더 길어진다.
+- 코드·테스트 근거: 호출 체인이 코드상 동기이며 디바운스 슬립이 DB 작업보다 앞에 있다. 파이프라인 테스트는 타이밍 경합을 다루지 않는다.
+- 반증 검토 및 보호 장치: 100ms 디바운스 자체는 레거시 parity이며 단일 이벤트 기준으로는 정상이다. 문제는 실행 위치(메시지 스레드)이다.
+- 호출 관계 및 영향 범위: 캡처 전용 경로이며 붙여넣기·UI에는 직접 영향이 없다.
+- 권장 수정 방향: 콜백은 이벤트만 큐에 넣고 별도 워커 스레드가 디바운스·읽기·저장을 처리하게 분리한다. 워커는 최신 1건으로 합친다.
+- 회귀 테스트: 50ms 간격으로 텍스트 5건을 연속 복사했을 때 5건이 모두 저장되는지(또는 합침 정책대로 1건이 되는지) 확인한다.
 
-- **위치:** [database/history_writer.rs:311-426](C:\twbeatles-repos\smartclipboard\src-tauri\src\database\history_writer.rs), [database/connection.rs:96-113](C:\twbeatles-repos\smartclipboard\src-tauri\src\database\connection.rs)
-- **우선순위:** Medium
-- **신뢰도:** Confirmed
-- **문제:** (a) `restore_item`이 `collection_id`를 그대로 삽입한다. 원본 컬렉션이 삭제된 경우 존재하지 않는 id가 남아 CLAUDE.md 계약("복원 시 존재하지 않는 컬렉션 참조는 NULL") 위반. 스키마에 FK가 없어 조용히 저장된다. (b) `soft_delete`의 SELECT와 `deleted_history` 스키마에 `file_path/file_signature`가 없어 FILE 항목이 휴지통을 거치면 서명·대표경로가 소실된다. 복원된 FILE row는 이후 동일 파일 재복사 탐지(`file_signature` lookup)에 매칭되지 않아 중복 row가 쌓인다.
-- **발생 조건:** 삭제된 컬렉션 소속 항목 복원, FILE 항목의 삭제→복원.
-- **영향:** 필터에서 안 보이는 고아 참조, FILE 중복 누적.
-- **근거:** 코드 직접 확인. `delete_collection`은 `deleted_history`까지 NULL 처리하는데(우수) 정작 복원 쪽이 무결성을 깬다.
-- **반증 확인:** FK·트리거 없음(`connection.rs` 스키마에 외래키 정의 없음). 프로덕션 호출자 없음(IPC 미노출) — Medium.
-- **호출/영향 범위:** callee 없음. `catalog_writer.delete_collection`과 대칭 수정 필요.
-- **권장 수정 방향:** 복원 시 `collections` 존재 확인 후 없으면 NULL. `deleted_history`에 `file_path/file_signature` 컬럼 추가 + 삭제/복원 SELECT·INSERT에 포함(기존 DB에는 마이그레이션 필요 — ISSUE-007과 연계).
-- **필요한 회귀 테스트:** (Unit) 컬렉션 삭제 후 소속 항목 복원 → `collection_id IS NULL`. (Unit) FILE 삭제→복원 후 `file_signature` 보존 + 동일 파일 재추가 시 기존 row 갱신(`updated=true`).
+### [ISSUE-008] 단일 슬롯 내부 가드가 연속 내부 쓰기의 첫 메아리를 잃을 수 있다
 
-### [ISSUE-006] Python↔Rust 마이그레이션 포맷 단절
+- 위치: `crates/core/src/clipboard/internal_guard.rs:37` `mark_internal`, `:48` `is_internal`
+- 심각도 및 우선순위: Medium / 수정 우선순위 4위
+- 신뢰도: Confirmed(경합 윈도우는 좁음)
+- 문제 및 발생 조건: 가드가 최신 1개 항목만 kept한다. 내부 쓰기 2건(예: 팔레트 변환 직후 보관함 복사)이 파이프라인의 다음 읽기 전에 겹치면 두 번째 표시가 첫 번째를 덮어쓴다. 첫 메아리는 내부 쓰기로 인식되지 않고 중복 행이 생긴다. 매치는 1회 소비되므로 FILE→이미지→텍스트 3단계를 한 이벤트에서 처리하는 구조와도 어울리지 않는다.
+- 실제 영향: 중복 히스토리 행이 생긴다. 데이터 파괴는 아니다.
+- 코드·테스트 근거: `GuardEntry` 단일 `Option` 구조와 `*lock = None` 소비 로직으로 확인했다. `clipboard_pipeline_tests`는 단일 내부 쓰기만 검증한다.
+- 반증 검토 및 보호 장치: 시퀀스 번호 + 64비트 해시 이중 검사가 있어 단일 쓰기 오인식은 드물다. 해시 충돌 자체는 무시할 수준이다.
+- 호출 관계 및 영향 범위: 모든 `write_internal_text`·`copy_item`·`paste_last`가 같은 가드를 공유한다.
+- 권장 수정 방향: 최근 N건(예: 8건, 3초 만료) 링버퍼로 바꾸고 소비형이 아니라 만료형으로 검사한다.
+- 회귀 테스트: 내부 쓰기 2건을 50ms 간격으로 수행한 뒤 두 메아리가 모두 건너뛰어지는지 확인한다.
 
-- **위치:** [import_export/mod.rs:9-137](C:\twbeatles-repos\smartclipboard\src-tauri\src\import_export\mod.rs), 대조 [legacy/python/.../json_codec.py:184-255](C:\twbeatles-repos\smartclipboard\legacy\python\smartclipboard_app\features\import_export\json_codec.py), [manager.py:138-140](C:\twbeatles-repos\smartclipboard\legacy\python\smartclipboard_app\features\import_export\manager.py)
-- **우선순위:** Medium
-- **신뢰도:** Confirmed
-- **문제:** Python은 최상위 `items` + `collections` 메타를 쓰고 Rust는 `history` + `collections` + `snippets`를 쓴다. 양방향 크로스 임포트가 전부 실패한다(Rust→Python: `items` 없어 `ValueError`; Python→Rust: `history` 필드 없어 serde 에러). 추가로 Rust import는 (a) 컬렉션 ID remap 없이 `INSERT OR IGNORE`(id 충돌 시 다른 컬렉션에 귀속), (b) `file_path/file_signature` 미복원(ISSUE-005와 결합해 FILE 중복), (c) pre-import 백업 없음(Python 계약 위반), (d) 깨진 base64 이미지 `.ok()`로 조용히 버림, (e) 수동 BEGIN/COMMIT + ROLLBACK 없음, (f) CSV import·Markdown export 미구현.
-- **발생 조건:** 에디션 간 데이터 이동 시도 시 항상.
-- **영향:** "100% DB 바이너리 호환" 주장과 달리 파일 기반 마이그레이션 경로가 단절. import 오귀속은 조용한 데이터 오염.
-- **근거:** 양쪽 코드 직접 대조. `import_from_json`의 `params![col.id ...]` + `INSERT OR IGNORE` 확인.
-- **반증 확인:** 테스트는 Rust 내부 roundtrip만 검증하는 것으로 보이며 크로스 포맷 테스트는 없다. 프로덕션 호출자 없음 — Medium.
-- **호출/영향 범위:** caller 테스트만. Python `manager.py`의 검증 규칙(remap/정규화)과 1:1 매칭 필요.
-- **권장 수정 방향:** 한쪽 포맷으로 통일(둘 다 읽기 지원이 현실적) + remap + 백업 + file_sig 복원 + `conn.transaction()` + base64 실패는 에러. CSV import/Markdown은 지원 선언에서 제외하거나 구현.
-- **필요한 회귀 테스트:** (Integration) Python 내보내기 샘플 → Rust import 성공 + 컬렉션 remap + FILE 서명 보존. (Integration) Rust 내보내기 → Python import 성공. (Unit) id 충돌 컬렉션 import 시 오귀속 없음. (Unit) import 실패 시 원본 DB 무변경(백업·롤백).
+### [ISSUE-009] DB 경로 해석에 죽은 분기와 작업 디렉터리 의존이 있다
 
-### [ISSUE-007] 스키마 마이그레이션 부재 + CWD 상대 DB 경로
+- 위치: `crates/core/src/paths/mod.rs:34` `resolve_db_path`, `:15` `resolve_app_data_dir`
+- 심각도 및 우선순위: Medium / 수정 우선순위 5위
+- 신뢰도: Confirmed
+- 문제 및 발생 조건: 개발 픽스처 분기(`../../tests/native_parity/fixtures/synthetic_test_v6.db`)는 상대 경로라 실제 실행 위치에서는 존재하지 않아 항상 건너뛰어진다. 정식·인접 분기는 `LOCALAPPDATA`·현재 디렉터리에 의존하고, 디렉터리 생성 실패를 무시한 뒤 `"."`으로 떨어진다.
+- 실제 영향: 실행 위치에 따라 DB가 갈라지거나(정식 vs 인접), 쓰기 불가 위치에서 빈 DB 생성을 시도한다. 이 상태에서 [ISSUE-002] 폴백과 결합하면 증상 파악이 더 어려워진다.
+- 코드·테스트 근거: 경로 문자열과 `let _ = create_dir_all` 무시 패턴 그대로 확인했다.
+- 반증 검토 및 보호 장치: 정상 설치에서는 `LOCALAPPDATA`가 있어 정식 경로를 탄다. 문제는 이식·테스트·비정상 환경에서 터진다.
+- 호출 관계 및 영향 범위: 부팅 시 1회이며 이후 모든 DB 접근이 이 경로에 묶인다.
+- 권장 수정 방향: 죽은 픽스처 분기를 삭제하거나 `SMARTCLIPBOARD_DB_PATH` 같은 명시 오버라이드로 대체하고, 경로 결정을 로그 1줄로 남기며, 생성 실패 시 `"."` 침묵 폴백을 없앤다.
+- 회귀 테스트: `LOCALAPPDATA` 미설정·쓰기 불가 디렉터리에서 부팅 시 명시적 오류 또는 로그가 남는지, 서로 다른 CWD에서 같은 정식 DB를 가리키는지 확인한다.
 
-- **위치:** [database/connection.rs:48-151](C:\twbeatles-repos\smartclipboard\src-tauri\src\database\connection.rs) (`init_schema`), [lib.rs:21-44](C:\twbeatles-repos\smartclipboard\src-tauri\src\lib.rs) (`resolve_db_path`)
-- **우선순위:** Medium
-- **신뢰도:** Confirmed
-- **문제:** (a) `init_schema`는 `CREATE ... IF NOT EXISTS`만 있고 `ALTER TABLE`이 없다. 구버전 DB(컬럼 부족)를 열면 쿼리가 `no such column`으로 실패한다. 레거시 Python은 `schema.py`에 10개 이상의 `ALTER TABLE` 마이그레이션을 둔다. FTS 트리거도 구 DB에는 없을 수 있다. (b) `resolve_db_path`가 CWD 상대 dev fixture·adjacent 경로를 사용하고, `open_read_write`가 파일이 없으면 **생성**하므로 실행 위치에 따라 stray DB가 생긴다. 루트의 `clipboard_history_v6.db`(0행, WAL 123KB)가 그 잔재로 보인다. (c) `open_read_write` 실패 시 `open_read_only` 폴백은 파일 생성 이후라 사실상 도달 불가한 분기(읽기전용 의도와 달리 항상 쓰기 모드로 생성).
-- **발생 조건:** 구버전 DB로 첫 실행, 레포 루트 등 임의 CWD에서 실행.
-- **영향:** 구 DB 사용자의 앱 기동 실패·검색 실패, 레포 오염, 사용자 데이터 위치 불명확.
-- **근거:** Rust 전체에서 `ALTER TABLE` 0건(검색 확인) vs 레거시 10건+. 루트 DB 실존 + 0행 확인(읽기전용 조회, 스크래치 삭제済).
-- **반증 확인:** `PRAGMA user_version` 같은 버전 관리도 없음. 단, v6 풀스키마 DB에는 문제없음.
-- **호출/영향 범위:** 앱 기동 경로(`run()`). `paths/mod.rs`의 `resolve_db_path`와 중복 정의(두 개의 리졸버가 서로 다른 우선순위)도 함께 정리 필요.
-- **권장 수정 방향:** `PRAGMA user_version` 기반 마이그레이션(레거시 `schema.py` 규칙 이식). DB 경로는 `paths::resolve_db_path`로 일원화하고 CWD adjacent를 최후순위로. 첫 실행 시 스키마 검증 로그.
-- **필요한 회귀 테스트:** (Integration) 컬럼 부족 구 DB 열기 → 자동 마이그레이션 후 읽기/쓰기/FTS 정상. (Unit) 존재하지 않는 CWD에서 stray 파일 미생성.
+### [ISSUE-010] `max_history` 축소분이 다음 캡처까지 정리되지 않는다
 
-### [ISSUE-008] 이미지 캡처 경로의 라벨·가드 누락
+- 위치: `crates/core/src/services.rs:25` `open_app_state`, `crates/core/src/database/history_writer.rs:489` `enforce_history_limit`
+- 심각도 및 우선순위: Low / 수정 우선순위 5위
+- 신뢰도: Confirmed
+- 문제 및 발생 조건: 부팅 시 휴지통 만료만 정리하고 상한 검사를 하지 않는다. 상한 검사는 캡처(`pipeline.rs`의 `enforce_limit`) 뒤에만 돈다. 설정을 500→100으로 낮춰도 다음 복사까지 400건이 남는다.
+- 실제 영향: 용량·노출 관점의 경미한 retention 위반이며 다음 캡처 때 자동 해소된다.
+- 코드·테스트 근거: `open_app_state` 본문에 상한 호출이 없고 `recovery_stability_tests`는 캡처 후 정리만 검증한다.
+- 반증 검토 및 보호 장치: 고정 항목 보호·영구 삭제 정책 자체는 올바르다.
+- 호출 관계 및 영향 범위: 설정 저장 경로와 부팅 경로에만 영향한다.
+- 권장 수정 방향: 부팅 시와 설정 저장 후 `enforce_history_limit` 1회를 호출한다.
+- 회귀 테스트: 상한을 낮춘 뒤 재부팅만으로 초과분이 영구 삭제되는지 확인한다.
 
-- **위치:** [clipboard/pipeline.rs:58-66](C:\twbeatles-repos\smartclipboard\src-tauri\src\clipboard\pipeline.rs)
-- **우선순위:** Low
-- **신뢰도:** Confirmed
-- **문제:** (a) 이미지 라벨이 `format!("이미지 [{}x{}]", 0, 0)` 고정이라 목록에 항상 "이미지 [0x0]"으로 표시된다. `dib_to_png`가 dims를 알 수 있는데 전달하지 않는다. (b) TEXT/FILE 분기에는 있는 `write_guard.is_internal` 검사가 IMAGE 분기에 없다.
-- **발생 조건:** 이미지 복사 시 항상 (a). (b)는 내부 이미지 쓰기가 현재 존재하지 않아 latent.
-- **영향:** (a) cosmetic. (b)将来 이미지 복원 IPC가 생기면 복원 이미지가 중복 row로 재수집(IMAGE는 항상 INSERT).
-- **근거:** 코드 직접 확인. Python parity 관점에서도 라벨 규격 미달.
-- **반증 확인:** (b)는 현재 도달 불가 — 그래서 Low. IMAGE 5MB 제한(Python 계약)도 Rust에는 없고 DIB 20MB만 있어 큰 이미지가 그대로 PNG 저장되는 점은 테스트로 크기 정책 확정 후 판단.
-- **권장 수정 방향:** `dib_to_png`가 dims 반환 → 라벨에 실측 기입. IMAGE 분기에도 guard 검사 추가.
-- **필요한 회귀 테스트:** (Unit) DIB fixture 캡처 시 라벨 dims 일치. (Integration) 내부 표시된 이미지 이벤트 스킵.
+### [ISSUE-011] 내보내기가 10,000건에서 조용히 잘린다
 
-### [ISSUE-009] 클립보드 쓰기 실패를 성공으로 보고
-
-- **위치:** [clipboard/win32.rs:130-156](C:\twbeatles-repos\smartclipboard\src-tauri\src\clipboard\win32.rs) (`write_clipboard_text`)
-- **우선순위:** Medium
-- **신뢰도:** Confirmed
-- **문제:** `OpenClipboard` 성공 후 `EmptyClipboard()`로 기존 내용을 지우고, `GlobalAlloc` 실패·`GlobalLock` null이어도 `return true`한다. 클립보드는 비워졌는데 호출자는 성공으로 믿는다.
-- **발생 조건:** 메모리 압박·클립보드 경합 시의 할당 실패. 드물지만 발생 시 치명적(사용자 클립보드 소실).
-- **영향:** 클립보드 데이터 소실 + 후속 `Ctrl+V`가 빈 붙여넣기.
-- **근거:** 137–150행 제어흐름 직접 확인.
-- **반증 확인:** 재시도 루프(5회)는 `OpenClipboard` 실패에만 있고 할당 실패에는 없음. 현재 호출자는 `paste_last`뿐(미사용 IPC) — Medium으로 유지.
-- **권장 수정 방향:** 할당·락 실패 시 `false` 반환. `EmptyClipboard`는 `SetClipboardData` 직전으로 이동(실패 시 원본 보존).
-- **필요한 회귀 테스트:** (Unit) 할당 실패 주입 시 `false` + 기존 클립보드 내용 보존. footgun 특성상 단위 테스트는 Win32 API 추상화 후 mock.
-
-### [ISSUE-010] 보존 정책 미집행(휴지통 만료·최대 보관)
-
-- **위치:** `history_writer.rs` (`soft_delete`는 `expires_at` 기록, 읽는 곳 없음 — 검색으로 확인), 파이프라인·writer 전체에 `max_history` 없음
-- **우선순위:** Medium
-- **신뢰도:** Confirmed
-- **문제:** `expires_at`(7일)이 기록만 되고 만료 purge가 어디에도 없다. `max_history`(Python 500 기본) 상당 로직도 네이티브에 없다. 캡처 파이프라인(`add_item`)은 프로덕션 도달 가능 경로라 DB가 무한 증가한다.
-- **발생 조건:** 장기 사용 시 항상.
-- **영향:** DB肥大·FTS膨胀·UI 로딩 저하. 삭제된ことになっている 데이터가 영구 잔류(보존 정책 위반).
-- **근거:** `expires_at|purge|max_history|retention|cleanup` 검색 — Rust에서 만료 읽기·purge·cap 0건.
-- **반증 확인:** 단일 `Mutex`라 백그라운드 purge 스레드 추가는 쉽다. 단, Python 계약상 `max_history` 감소 시 영구삭제 경고 UI가 필요 — 네이티브 UI 부재와 연계.
-- **권장 수정 방향:** 기동 시 + 주기적 purge(`expires_at < now`), `max_history` 설정 키 + 초과분 오래된 것부터 영구삭제(고정 제외, Python 정책 이식).
-- **필요한 회귀 테스트:** (Integration) 만료 행 존재 시 기동 후 purge. (Unit) `max_history=N` 초과 캡처 시 오래된 비고정 N개 초과분 삭제 + 고정 보존.
-
----
+- 위치: `crates/core/src/import_export/mod.rs:48` `export_to_json`
+- 심각도 및 우선순위: Low / 수정 우선순위 6위
+- 신뢰도: Confirmed(현재 기본 상한 500에서는 잠재 문제)
+- 문제 및 발생 조건: `list_history(10_000)`으로 고정 조회하므로 그 이상 행은 `item_count`에도 들지 않고 잘린다. 경고가 없다.
+- 실제 영향: 상한을 크게 올린 사용자가 전체 백업이라 믿고 일부만 가져간다. 기본 설정에서는 닿지 않는다.
+- 코드·테스트 근거: 상수 인라인 호출 그대로 확인했다. 라운드트립 테스트는 소규모 픽스처만 다룬다.
+- 반증 검토 및 보호 장치: 현재 기본 500·FTS 구조에서는 10,000이 충분해 보인다. 그러나 상한은 설정으로 올릴 수 있다.
+- 호출 관계 및 영향 범위: JSON 내보내기 1곳이며 CSV·Markdown은 별도 경로이다.
+- 권장 수정 방향: 개수 세어 스트리밍 내보내기로 바꾸거나, 잘림 발생 시 오류·경고를 낸다.
+- 회귀 테스트: 10,001건 DB에서 내보낸 `item_count`가 전체와 같은지 확인한다.
 
 ## 5. Potential Functional Gaps
 
-- **Confirmed Gap — G-1. IPC가 읽기 전용이라 Milestone D–I가 제품 기능이 아님.** pin/북마크/메모/태그/컬렉션/스니펫/휴지통/Vault/가져오기/내보내기/삭제 UI가 없고, 백엔드 함수는 테스트에서만 호출된다. Parity Matrix의 "100%"는 백엔드 함수 단위 동등성이지 제품 동등성이 아니다.
-- **Confirmed Gap — G-2. 전역 단축키·미니윈도우 동작 없음.** `tauri-plugin-global-shortcut`이 의존성에만 있고 등록 코드가 없다. `mini` 윈도우는 `visible:false` + 보여주는 명령이 없어 영원히 안 뜬다. `paste_last_command`도 호출자가 없다.
-- **Confirmed Gap — G-3. 네이티브 자동 업데이트 없음.** Python의 Ed25519 서명 업데이터 상당체가 없고, `updates/latest.json`만 존재한다.
-  → ✅ 해소(Follow-up 2): `src-tauri/src/updater/`(manifest 검증·아티팩트 스테이징·적용/롤백·`--apply-update` 헬퍼) + Tauri 커맨드
-  (`update_check`/`update_download`/`update_apply`/`update_pending_result`/`quit_for_update`) + 사이드바 UI + 릴리즈 워크플로 서명 발행(`latest-native.json`).
-- **Confirmed Gap — G-4. URL 제목 가져오기 등 네트워크 자동화 없음.** README·Python의 `fetch_title`(차단목록·캐시·디바운스 포함) 상당 로직이 네이티브에 없다. copy_rules도 변환 subset만 있다.
-  → ✅ 해소(Follow-up 2): `src-tauri/src/clipboard/fetch_title.rs`(SSRF 차단·HTML 제한 읽기·256개/24h 캐시) + 파이프라인 연동 + `history_fetch_title` 커맨드/이벤트.
-- **Confirmed Gap — G-5. Tray 토글이 메모리 전용.** privacy/pause 변경이 DB 설정·프론트에 전파되지 않고(emit 없음) 재시작하면 초기화된다. `settings_get_all`과 상태 이원화.
-- **Confirmed Gap — G-6. CSV import·Markdown export 미구현.** Python 지원 범위 대비 축소. 지원 선언/README에서 범위 명시 필요.
-- **Likely Gap — G-7. 스니펫 단축키 충돌 검증 없음.** Rust `add/update_snippet`이 앱·글로벌·상호 충돌을 검사하지 않는다(Python 계약). 백엔드-only.
-- **추정 — G-8. FTS 인덱스 손상 시 검색 전체 실패.** `conn.prepare(&sql)?`가 에러를 그대로 올려 LIKE 폴백에 도달하지 못한다. 단, 토크나이저가 alnum만 남겨 MATCH 인젝션은 구조적으로 불가함을 확인했으므로 실제 발현은 인덱스 손상급에만 해당.
-- **추정 — G-9. 평문 비밀 메모리 잔류.** `Fernet` 키는 `Drop` zeroize되나 복호화 평문(`Vec<u8>`/`String`)은 zeroize되지 않는다. Python도 마찬가지일 가능성이 높아 추정으로 둔다.
-- **추정 — G-10. `tauri.conf.json`의 `csp: null`.** 명시적 비활성인지 기본값 대체인지 본 감사에서 확정하지 못했다. 보안 강화 관점에서 확인 필요.
+확인된 공백(코드상 근거 있음, 별도 재현 필요 없음):
 
----
+- FILE 부분 복원 정책 부재: 존재하지 않는 경로가 섞인 FILE 행을 복사할 때 건너뛰기·경고 정책이 없다. 레거시에는 부분 복원과 사용자 경고가 있었다.
+- FTS 구버전 스키마 검증 부재(신뢰도 Likely): `migrate_schema`는 `history`·`deleted_history` 컬럼만 보완하고 `history_fts` 구조는 검증하지 않는다. URL 타이틀이 없던 시절의 FTS에 새 트리거가 4개 컬럼을 넣으면 쓰기 전체가 실패할 수 있다. 실물 구버전 DB가 없어 Likely로 둔다.
+- 제목 가져오기 스레드 폭증 가능(Likely): `fetch_async`가 URL마다 스레드를 만들고 `acquire_slot`에서 대기하므로 서로 다른 URL이 몰리면 대기 스레드가 쌓인다. 캡처율이 낮아 평시 영향은 작다.
+- 업데이트 다운로드·적용 사이 피드 재조회: `flow.rs`의 `download`와 `apply`가 각자 매니페스트를 다시 받아 버전이 바뀌면 스테이지드 파일 검증에서 안전 실패한다. 안전 방향이나 사용자 메시지가 혼란스럽다. 백업 정리 호출 위치는 이번 감사에서 확인하지 못했다.
+- LIKE 폴백의 와일드카드 미이스케이프: FTS 실패 시 `%query%`에 `%`·`_`를 그대로 넣어 과다 일치한다. 빈도는 낮다.
+- 유사 IP 표기 우회 가능(Likely): 제목 가져오기 SSRF 검사가 10진·8진·16진 등 대체 IP 표기를 어디까지 정규화하는지 단언 테스트가 없다. 기본 차단(사설 대역·메타데이터 호스트)은 충실하다.
+
+검증 필요 가설(결함으로 분류하지 않음):
+
+- `read_only` + `NO_MUTEX` 조합의 장기 안정성, GPUI 백그라운드 실행자에서 블로킹 DB I/O가 UI에 미치는 영향, 장시간 상주 시 보관함 자동 잠금과 제목 가져오기 inflight 맵의 누수 여부.
 
 ## 6. Documentation Mismatches
 
-1. **`claude.md`는 루트 Python 프로젝트를 전제로 기술.** 진입점 `클립모드 매니저.py`, `smartclipboard_app/`, `smartclipboard_core/`, `tests/`, `scripts/`, `pyrightconfig.json`, `smartclipboard.spec`, 필수 검증 절차 전부 루트에 존재하지 않는다(실물은 `legacy/python/` 하부). 루트에서 지시대로 실행하면 전부 실패한다. 마이그레이션 후 갱신 누락.
-2. **`AGENTS.md` 없음.** 감사 지시문이 확인하라고 한 파일이 루트에 없다(`.agents/skills/`만 존재). 에이전트 진입 문서 부재.
-3. **Parity Matrix의 "100%" 과장.** 최소 5건이 코드와 불일치: JSON 포맷 상이(§ISSUE-006), 복원 컬렉션 NULL 규칙 미구현(§ISSUE-005), 스니펫 충돌 검증 부재(G-7), 보존 purge 부재(§ISSUE-010), Fernet 보안 속성 차이(§ISSUE-003). "DB 바이너리 호환 100%"도 마이그레이션 부재(§ISSUE-007) 한정이 없다.
-4. **README 범위 불명확.** 자동 업데이트·보안 보관함·스니펫·내보내기 등을 제품 기능처럼 소개하나 네이티브 UI에는 없고, "읽기 전용 호환 모드"라는 한정은 앱 내 배지에만 있다. 테스트 수("30건/230건")·버전 배지는 본 감사에서 검증 불가(오프라인) — 주장 유지 시 검증 수단 명시 필요.
-5. **없다고 명시할 것:** `.codegraph/` git 제외는 `.gitignore`와 일치한다. `paths` 우선순위 설명과 `lib.rs resolve_db_path`는 서로 다르나 문서화된 스펙이 없어 mismatch가 아니라 코드 내 중복 정의 문제로 본다(§ISSUE-007).
-
----
+- `docs/NATIVE_PARITY_MATRIX.md`: Tauri 2·React·`App.tsx`·`npm run build` 기준으로 마일스톤·검증 수단을 서술한다. 현행 UI는 GPUI이며 Tauri는 2026-12-24에 제거됐다(`claude.md` §9.1). §5 릴리즈 파이프라인·§7 v10.9 UI 서술도 갱신되지 않았다.
+- `claude.md`: 루트 기준 Python 절차(`scripts/preflight_local.py`, `pyinstaller` 등)를 그대로 두어 루트에서 실행하면 실패한다. §9.1에 레거시 위치와 실패 안내가 있으나 본문 절차는 고쳐지지 않았다. 신규 기여자가 따라 하기 어렵다.
+- `AGENTS.md`: `PROJECT_AUDIT.md`를 2026-09-20 기록으로 지칭한다. 본 보고서로 대체되었으므로 문구를 갱신해야 한다.
+- `src-tauri/`: Tauri 제거 후 `fixtures`만 남은 빈 껍질이다. 삭제하거나 용도를 주석으로 남겨야 한다.
+- `PRODUCT.md`: 플랫폼을 `web`으로 적고 본문에서 Windows 네이티브임을 해명한다. 스키마 제약을 주석으로라도 파일 상단에 붙여 두면 오해를 줄인다.
+- `README.md` 성능 수치(메모리·`Alt+V` 지연)는 Tauri→GPUI 비교 시점의 단일 PC 실측이다. 측정 조건이 명시되어 있어 허위는 아니지만 현재 버전 재측정 일자가 없다.
 
 ## 7. Recommended Fix Plan
 
-### Phase 1 — Immediate (데이터·보안·기동)
+즉시 수정(데이터·보안 직결, 의존성 없음, 난이도 소):
 
-1. ISSUE-003 Fernet IV를 `getrandom`으로 교체 (1줄급, 파급 낮음, 효과 큼).
-2. ISSUE-002 비밀번호 변경을 진짜 원자 트랜잭션으로 (`transaction()` + rollback, skip 제거, `INSERT OR REPLACE`, `.unwrap()` 제거, 새 비밀번호 정책).
-3. ISSUE-004 `unlock` 실패 분기에 `self.lock()`.
-4. ISSUE-007 마이그레이션(`user_version` + 레거시 `schema.py` 이식) — 구 DB 기동 실패를 막는다.
-5. 제품 스코프 결정: 읽기 전용 유지라면 Parity Matrix·README의 "100%" 표현을 백엔드 범위로 정정하고, 쓰기 연결이라면 ISSUE-001부터.
+- [ISSUE-001] FILE `CF_HDROP` 쓰기 + 부분 복원 경고. `paste` 1곳 수정으로 3개 UI 경로가 함께 고쳐진다.
+- [ISSUE-003] 비밀 삭제 재시도 + 종료 시 무장 클립보드 삭제. `services`·`shell` 2곳이다.
+- [ISSUE-005]·[ISSUE-006] 보관함 `unwrap`·`expect`를 `AppError`로 교체. 기계적 수정이며 기존 오류 토스트 경로를 탄다.
 
-### Phase 2 — Stability (검증·복원·보존·경로)
+안정성 개선(의존성 있음, 난이도 중):
 
-6. ISSUE-006 크로스 포맷 읽기 지원 + remap/백업/file_sig + 트랜잭션.
-7. ISSUE-005 복원 NULL 규칙 + `deleted_history` FILE 컬럼 추가(마이그레이션 포함).
-8. ISSUE-001 guard 공유 + 최근-복사 쿼리 분리.
-9. ISSUE-009 쓰기 실패 보고 수정 + `EmptyClipboard` 순서 변경.
-10. ISSUE-010 purge + `max_history` 이식. ISSUE-008 라벨/guard. G-5 tray 상태 전파·영속화. FTS 실패 시 LIKE 폴백(G-8).
+- [ISSUE-002] 읽기 전용 폴백에 배너·캡처 중단 또는 폴백 제거. [ISSUE-009] 경로 로깅·폴백 정리와 함께 해야 디버깅이 된다.
+- [ISSUE-004] WAL 안전 백업(SQLite 백업 API 또는 체크포인트 후 복사) + 복원 스모크 테스트. 가져오기 테스트와 함께 묶는다.
+- [ISSUE-007] 리스너 콜백과 파이프라인 워커 분리. [ISSUE-008] 가드 링버퍼와 함께 검증해야 하며 UI 테스트가 실제 클립보드를 건드리므로 격리된 Windows VM에서 한다.
 
-### Phase 3 — Structural (제품 완성·테스트 가능성)
+구조 개선(난이도 중·상, 후순위):
 
-11. G-2 단축키 등록 + 미니윈도우 표시 경로, G-1 쓰기 IPC를 도메인별 thin command로 노출(쓰기마다 guard·검증 포함), G-3 업데이터, G-4 fetch 자동화(차단목록·캐시 정책 이식), G-6 범위 명시.
-12. `resolve_db_path` 일원화(`paths` vs `lib.rs`), Win32 API 추상화로 단위 테스트 가능하게, CodeGraph 재인덱싱(Rust 포함)으로 감사 가능성 회복.
-13. `claude.md` 네이티브 기준으로 재작성 + `AGENTS.md` 신설(또는 명시적 폐기 선언).
-
-실제 코드는 수정하지 않았다.
-
----
+- [ISSUE-010] 부팅·설정 변경 시 상한 정리 1회 호출. [ISSUE-011] 내보내기 스트리밍 또는 잘림 경고.
+- FTS 스키마 검증 추가(구버전 DB 실물 확보 후), 제목 가져오기 스레드 풀 상한, 업데이트 백업 정리 호출점 문서화.
 
 ## 8. Test Recommendations
 
-환경 전제: `cargo test`가 오프라인에서도 돌도록 `Cargo.lock` + vendored deps 또는 사전 빌드 캐시 확보가 선행되어야 한다(현재 미충족).
-
-- **Unit — Fernet IV 무작위성:** 같은 평문 200회 암호화 → 토큰 200종. 기대: 전부 상이 + 전부 복호화 성공.
-- **Unit — 변경 원자성:** 3행 중 2행째 encrypt 실패 주입 → `Err` + 기존 비밀번호로 3행 전부 복호화 성공 + `vault_salt` 불변.
-- **Unit — unlock 실패 리셋:** 성공→실패 호출 후 `is_unlocked()==false`, `get_secret`은 `Err`.
-- **Unit — 복원 무결성:** 컬렉션 삭제 후 복원 → `collection_id IS NULL`. FILE 삭제→복원 → `file_signature` 동일 + 재복사 시 `updated=true`, row 수 불변.
-- **Unit — guard 공유:** 파이프라인과 동일한 `Arc` guard로 mark 후 `is_internal(seq, content)==true`, 3초 만료 후 `false`.
-- **Integration — paste-last E2E:** pinned 1건 + 최신 텍스트 1건 상태에서 호출 → 최신 텍스트가 클립보드에 기록되고, 300ms 내 파이프라인이 추가 row를 만들지 않음.
-- **Integration — 크로스 임포트:** Python `items` 포맷 fixture → Rust import → 행 수·컬렉션 remap·FILE 서명·이미지 복원 확인. 역방향도 동일.
-- **Integration — 구 DB 마이그레이션:** `url_title` 없는 v5 DB 복사본 open → `user_version` 상승 + 읽기/쓰기/FTS 검색 정상.
-- **Concurrency — 캡처 경합:** 50 스레드 동시 `add_item`(동일 내용) → row 1건 + 나머지는 갱신. 단일 Mutex라 통과 예상이나 회귀 방지용.
-- **Concurrency — 리스너 과부하:** 10ms 간격 클립보드 변경 50회 → 손실 없이 최소 1건 이상 캡처 + 스레드 패닉 없음(디바운스 병합은 허용, 크래시는 불허).
-- **Regression — 쓰기 거짓 성공:** `write_clipboard_text` 할당 실패 주입 → `false` + 이전 클립보드 내용 유지.
-- **Regression — 이미지 라벨:** 32/24bit DIB fixture → `이미지 [WxH]` 실측 표기.
-- **Platform-specific — 장기 보존:** 만료 휴지통 100건 + `max_history` 초과 상태에서 기동 → purge/cap 동작 + 고정 항목 생존.
-- **Platform-specific — 경로:** 1024자 초과 파일 경로(UNC·long path) 캡처 → 잘림 없이 저장·복원(현재 1024 고정 버퍼는 `file_reader.rs:31` — `DragQueryFileW` 요구 길이 재조회로 수정 후 검증).
-
----
+- 단위: 보관함 독성 뮤텍스·CSPRNG 실패 분기, FTS 특수문자·와일드카드 검색, 상한·휴지통 만료 경계(0건·경계 시각·고정 제외), 가져오기 건너뛰기 행 경고 카운트.
+- 통합: JSON·CSV 라운드트립(대규모·FILE·이미지·컬렉션 remap), WAL 상태 백업 복원, 읽기 전용 DB 부팅 분기, 구버전 DB 마이그레이션(실물 확보 후).
+- 동시성: 연속 내부 쓰기 가드, 연속 빠른 복사 캡처, 제목 가져오기 동일 URL 중복 요청 합침, `Saver`와 `jobs::run` 순서 보장.
+- E2E·플랫폼: 실제 Windows에서 FILE 복사→탐색기 붙여넣기, `Alt+V` 미니 붙여넣기, `Ctrl+Shift+Z` 최근 붙여넣기, 트레이 상주·단축키 충돌 메시지, 종료 시 클립보드 처리. UI 테스트는 실제 클립보드를 건드리므로 전용 VM·격리 세션에서만 실행한다.
+- 회귀: 이번 보고서의 회귀 테스트 11항을 그대로 테스트명으로 옮긴다.
 
 ## 9. Final Assessment
 
-| 영역 | 평가 | 근거 |
+기능 정확성은 캡처·검색·보관함·가져오기 뼈대가 올바르나 FILE 붙여넣기라는 주요 기능 1개가 어긋나 있다. 안정성은 평시 상주가 가벼운 대신 읽기 전용 침묵 폴백과 리스너 블로킹이 장애 관측성을 떨어뜨린다. 데이터 무결성은 트랜잭션·롤백이 잘 되어 있으나 백업 복원 보장이 빠진 점이 가장 아쉽다. 오류 복구는 FTS 폴백·가져오기 건너뛰기처럼 우아한 축이 있는 반면 비밀 삭제·읽기 전용 진입은 복구가 없다. 호환성은 Windows 전용으로 명확하고, 테스트 신뢰도는 코드 커버리지가 넓어 보이나 이번 감사에서 실행을 재확인하지 못해(툴체인 충돌) 그린 claims를 그대로 인용하지 않는다.
+
+가장 먼저 수정할 문제 3개는 [ISSUE-003] 비밀 클립보드 잔류, [ISSUE-001] FILE 붙여넣기, [ISSUE-002] 읽기 전용 침묵 폴백이다. 보안·주기능·관측성 순서이며, 세 건 모두 수정 범위가 좁고 검증 방법이 명확하다.
+
+## 10. Second Audit — 수정 검증 (2차 감사)
+
+- 감사 시점: 1차 지적 수정 직후, 동일 방식(CodeGraph + 전수 코드 교차 검증)으로 재감사했다.
+- 검증 게이트: `cargo fmt --all -- --check` 통과, `cargo clippy --all-targets -- -D warnings` 통과(exit 0),
+  `cargo test` 전 스위트 통과 — 코어 98건 + 데스크톱 11건(도합 109건, 신규 6건 포함), 실패 0건, 제외(`ignored`) 1건(실클립보드 의존).
+- 1차 툴체인 충돌(`typenum` 컴파일 중 `rustc` 충돌)은 재현되지 않았고 이번에는 전 스위트가 정상 컴파일·통과했다.
+
+| 지적 | 상태 | 검증 방법 |
 |---|---|---|
-| Functional Correctness | Needs Work | 캡처·읽기는 동작하나 제품 쓰기 경로가 IPC에 없고, 백엔드에 확정 버그 다수(가드·복원·임포트) |
-| Runtime Stability | Acceptable | 리스너 별도 스레드·단일 Mutex 직렬화로 치명적 경쟁 없음. 단 `.unwrap()` 패닉 1건과 트랜잭션 고착 리스크 존재 |
-| Data Integrity | Needs Work | 롤백 없는 수동 트랜잭션, 손상 행 silent skip, 포맷 단절, 마이그레이션 부재, 보존 미집행 |
-| Error Resilience | Needs Work | 쓰기 거짓 성공, FTS 하드 실패, salt `.unwrap()`, 조용한 base64 드롭 |
-| Cross-platform Robustness | Acceptable | Windows 전용 설계로 일관됨. Linux/macOS 미지원은 스코프内. long-path 잘림 1건은 Windows 내 이슈 |
-| Test Confidence | Needs Work | "30건 통과"를 본 환경에서 재현 불가(오프라인). IPC·E2E·동시성 테스트 부재 |
+| ISSUE-001 FILE 붙여넣기 | 수정됨 | `paste/mod.rs` FILE 분기 + `win32.rs` `build_hdrop_buffer`·`write_clipboard_files` 코드 확인, HDROP 레이아웃 테스트 통과. 실클립보드 붙여넣기는 격리 Windows에서 수동 확인 필요 |
+| ISSUE-002 읽기전용 침묵 폴백 | 수정됨 | `services.rs` 폴백 플래그 + `shell.rs` 경고·캡처 중단 코드 확인 |
+| ISSUE-003 비밀 삭제 실패·종료 미처리 | 수정됨 | 재시도 루프 + `armed_clipboard` + 종료 시 `clear_armed_clipboard` 코드 확인. 30초 타이머 실측은 수동 확인 필요 |
+| ISSUE-004 WAL 백업 | 수정됨 | 체크포인트 + 사이드카 복사 코드 확인. 복원 실측은 미실시 |
+| ISSUE-005 보관함 `unwrap` | 수정됨 | `map_err` 교체 확인 + 독성 뮤텍스 테스트 통과 |
+| ISSUE-006 CSPRNG `expect` | 수정됨 | `map_err` 교체 확인, clippy 통과 |
+| ISSUE-007 리스너 블로킹 | 수정됨 | 워커 스레드 분리 코드 확인. 연속 복사 실측은 수동 확인 필요 |
+| ISSUE-008 단일 슬롯 가드 | 수정됨 | 링버퍼 교체 + 연속 쓰기 테스트 3건 통과 |
+| ISSUE-009 경로 해석 | 수정됨 | 죽은 분기 삭제·로그 추가 확인 |
+| ISSUE-010 상한 미적용 | 수정됨 | 부팅 시 정리 + `set_setting` 연동 확인 + 상한 테스트 통과 |
+| ISSUE-011 내보내기 잘림 | 수정됨(확장) | JSON이던 범위를 CSV·Markdown 동일 패턴 2건 추가 발견·수정. 10,500건 내보내기 테스트 통과 |
+| 문서 불일치 6건 | 수정됨 | `AGENTS.md`·`NATIVE_PARITY_MATRIX.md`·`claude.md` 갱신, `src-tauri` 고아 사이드카 2개 삭제. `PRODUCT.md`의 `web` 표기는 스키마 사유로 원문 유지하고 본 보고서에 기록 |
 
-**실제로 먼저 수정할 문제 3개:**
+2차 감사에서 새로 확인한 사항 1건은 위 표의 ISSUE-011 확장(CSV·Markdown 동일 상수)이며 수정과 테스트를 같은 차례에 마쳤다.
+새로 만든 가설은 없고, 실클립보드·타이머·복원에 의존하는 4개 항목은 격리 Windows 수동 확인 대상으로 남긴다.
+남은 권장 작업은 읽기전용 경고와 업데이트 안내의 중복 표시 정리 같은 자잘한 UX 다듬기뿐이며 결함으로 분류하지 않는다.
 
-1. **Fernet 결정적 IV → CSPRNG** ([ISSUE-003]) — 수정 1줄, 보안 효과 최대, 호환성 영향 없음.
-2. **비밀번호 변경 원자성 + unlock 실패 리셋** ([ISSUE-002], [ISSUE-004]) — 보관함 전체 잠금/상태 불일치는 IPC 연결 전에 반드시 제거.
-3. **제품 스코프 확정 + 스키마 마이그레이션** ([ISSUE-007], §7-5) — 구 DB 기동 실패와 "100%" 문서 과장을 동시에 해소하는 분기점.
 
----
-
-## 10. 릴리즈 파이프라인 수정 (2026-09-20)
-
-v10.8 `Release` 워크플로 실패 2건의 사후 조치 기록 (감사 지적이 아닌 릴리즈 인프라 문제):
-
-- Legacy 잡: `smartclipboard.spec`의 `ICON_FILE`이 트리 이동(`legacy/python`) 후 존재하지 않는 경로를 가리켜 PyInstaller 실패 → spec 옆·리포 루트 순 탐색 + 명확한 즉시 실패로 수정, `APP_VERSION`은 `Config.VERSION`에서 읽도록 변경.
-- Native 잡: GUI 서브시스템 바이너리에 `&` + `$LASTEXITCODE` 스모크 검사가 대기하지 않아 오실패 → `Start-Process -Wait -PassThru` + `.ExitCode` 방식으로 교체. Legacy windowed exe는 종료코드가 읽히지 않아 `--smoke-file` 성공 마커 + 타임아웃 방식으로 검사하고, spec `EXCLUDES`에서 전이 임포트되는 `email`을 제거했다.
-- 재발방지: `legacy/python/scripts/check_release_prereqs.py` + `ci.yml`의 `release-guard` 잡(매 push 실행) + `tests/test_release_prereqs.py` 회귀 테스트 13건.
-
----
-
-## 11. Rust 품질·보안 감사 조치 (2026-09-25)
-
-네이티브 백엔드(`src-tauri`) 대상 품질·보안·의존성 감사와 후속 수정 기록:
-
-| 단계 | 결과 |
-|---|---|
-| `cargo check --all-targets --all-features` | 통과 (경고 0) |
-| `cargo fmt --all -- --check` | 실패 → `cargo fmt --all`로 8개 파일 정리 후 통과 |
-| `cargo clippy --all-targets --all-features -- -D warnings` | 통과 |
-| `cargo audit` (0.22.2) | 취약점 0건, 허용 경고 7건(아래) |
-| `cargo machete` (0.9.2) | 미사용 의존성 0건 |
-| `unsafe` 전수 검토 | 10곳 전부 Win32 FFI, 2곳 하드닝 |
-
-수정 내용:
-- `clipboard/file_reader.rs` — CF_HDROP 경로 읽기를 2-pass 조회로 변경(고정 1024 버퍼 제거, 32k 상한, TOCTOU 클램프). 외부 입력인 클립보드에 의한 잘림·패닉 제거.
-- `clipboard/win32.rs` — `read_clipboard_text`의 NUL 스캔을 `GlobalSize` 바운드로 제한 + 순수 헬퍼 `utf16_nul_len` 추출, 단위 테스트 4건 추가.
-- `.github/workflows/ci.yml` — `Check Rust Formatting`, `Install cargo-audit`, `Audit Rust Dependencies` 잡 추가로 fmt·audit를 CI 게이트에 편입.
-- 검증: `cargo test` 79건 전부 통과(신규 4건 포함). §9의 "30건 통과 재현 불가"는 해소 — 온라인 환경에서 전 스위트 재현됨.
-
-남은 항목:
-- `cargo audit` 경고 7건(`proc-macro-error` 1 + `unic-*` 5 + `glib` 1)은 전부 Tauri 경유 transitive이며, `cargo update --dry-run`(tauri 2.11.5→2.11.6)에도 제거 경로가 없어 업스트림 대기. CI audit 게이트가 악화를 감지.
-- `windows-rs` 전환은 미실시(대규모 리라이트, 지적 대응 아님).
-- 작업트리 줄바꿈이 전체 LF인데 `AGENTS.md`는 CRLF를 규정 — 문서·현실 불일치, 후속 정리 필요.

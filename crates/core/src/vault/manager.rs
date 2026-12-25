@@ -269,7 +269,10 @@ impl VaultManager {
 
     pub fn add_secret(&self, label: &str, secret_text: &str, db: &Database) -> Result<i64> {
         self.touch();
-        let lock = self.fernet.lock().unwrap();
+        let lock = self
+            .fernet
+            .lock()
+            .map_err(|e| AppError::Internal(format!("Vault lock poisoned: {}", e)))?;
         let fernet = lock
             .as_ref()
             .ok_or_else(|| AppError::Crypto("Vault is locked".into()))?;
@@ -289,7 +292,10 @@ impl VaultManager {
 
     pub fn get_secret(&self, item_id: i64, db: &Database) -> Result<String> {
         self.touch();
-        let lock = self.fernet.lock().unwrap();
+        let lock = self
+            .fernet
+            .lock()
+            .map_err(|e| AppError::Internal(format!("Vault lock poisoned: {}", e)))?;
         let fernet = lock
             .as_ref()
             .ok_or_else(|| AppError::Crypto("Vault is locked".into()))?;
@@ -334,5 +340,34 @@ impl VaultManager {
             conn.execute("DELETE FROM secure_vault WHERE id = ?", params![item_id])?;
             Ok(())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database::Database;
+
+    fn temp_db(name: &str) -> (tempfile::TempDir, Database) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = Database::open_read_write(dir.path().join(name)).expect("open");
+        (dir, db)
+    }
+
+    #[test]
+    fn poisoned_vault_lock_returns_error_instead_of_panicking() {
+        let (_dir, db) = temp_db("vault_poison.db");
+        let manager = VaultManager::new();
+        manager
+            .set_master_password("correct-horse-9!", &db)
+            .expect("setup");
+        // Poison the mutex: panic while holding the guard.
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = manager.fernet.lock().unwrap();
+            panic!("intentional poison");
+        }));
+        assert!(manager.fernet.lock().is_err());
+        let result = manager.get_secret(1, &db);
+        assert!(matches!(result, Err(AppError::Internal(_))));
     }
 }
