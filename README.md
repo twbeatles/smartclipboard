@@ -30,7 +30,7 @@
 | `Alt+V` → 미니 창 표시 (중앙값) | 26.2ms | **6.6ms** | 약 4배 빠름 |
 | 실행 파일 크기 | **17.2MB** | 33.2MB | 약 2배 커짐 |
 
-Windows 11 PC 한 대에서 기록 190개인 같은 DB로 쟀습니다. 메모리는 전용 작업 집합 합계이며 GPU 메모리는 포함하지 않습니다. 측정 방법은 [docs/gpui-ui-stack-design.md](docs/gpui-ui-stack-design.md#실측-결과)에 있습니다.
+Windows 11 PC 한 대에서 기록 190개인 같은 DB로 쟀습니다(2026-12-24, v11 전환 시 실측). 메모리는 전용 작업 집합 합계이며 GPU 메모리는 포함하지 않습니다. 측정 방법은 [docs/gpui-ui-stack-design.md](docs/gpui-ui-stack-design.md#실측-결과)에 있습니다.
 
 ### 네이티브 에디션 빌드 및 실행
 

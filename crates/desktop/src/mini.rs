@@ -214,22 +214,27 @@ impl MiniView {
         cx.notify();
     }
 
-    fn paste(&mut self, index: usize, cx: &mut Context<Self>) {
+    fn paste(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.items.get(index).map(|item| item.id) else {
             return;
         };
+        self.error = None;
         self.hide(cx);
         self.refocus_previous(cx);
         let state = self.state.clone();
-        let executor = cx.background_executor().clone();
-        cx.background_executor()
-            .spawn(async move {
-                executor.timer(REFOCUS_DELAY).await;
-                if let Err(e) = paste::paste_item(&state, &state.write_guard, id) {
-                    tracing::warn!("Paste failed: {:?}", e);
-                }
-            })
-            .detach();
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(REFOCUS_DELAY).await;
+            if let Err(e) = paste::paste_item(&state, &state.write_guard, id) {
+                tracing::warn!("Paste failed: {:?}", e);
+                // The window is already hidden: come back with an error
+                // instead of failing silently.
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.error = Some("붙여넣지 못했습니다. 다시 시도해 주세요.".into());
+                    this.show(window, cx);
+                });
+            }
+        })
+        .detach();
     }
 
     fn render_row(&self, index: usize, cx: &mut Context<Self>) -> impl IntoElement {
@@ -252,7 +257,9 @@ impl MiniView {
                         cx.notify();
                     }
                 }))
-                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.paste(index, cx)))
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.paste(index, window, cx)
+                }))
                 .child(sticker(&item.r#type, selected, cx))
                 .child(
                     div()
@@ -342,8 +349,8 @@ impl Render for MiniView {
                 this.select(this.selected.saturating_sub(1), cx);
                 cx.stop_propagation();
             }))
-            .capture_action(cx.listener(|this, _: &Enter, _, cx| {
-                this.paste(this.selected, cx);
+            .capture_action(cx.listener(|this, _: &Enter, window, cx| {
+                this.paste(this.selected, window, cx);
                 cx.stop_propagation();
             }))
             .capture_action(cx.listener(|this, _: &Escape, _, cx| {

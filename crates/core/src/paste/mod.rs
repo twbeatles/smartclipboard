@@ -156,6 +156,15 @@ pub fn paste_item(state: &AppState, guard: &InternalWriteGuard, item_id: i64) ->
     }
 }
 
+/// User-facing message for a failed global recent-paste. A missing file
+/// is the user's data situation; anything else is an internal failure.
+pub fn paste_last_failure_notice(error: &AppError) -> &'static str {
+    match error {
+        AppError::NotFound(_) => "복원 가능한 파일이 없어 붙여넣지 못했습니다.",
+        _ => "최근 항목을 붙여넣지 못했습니다.",
+    }
+}
+
 /// Retrieves the most recent pasteable item, writes it to the clipboard
 /// with the shared internal guard, and simulates Ctrl+V.
 ///
@@ -180,6 +189,23 @@ pub fn paste_last(state: &AppState, guard: &InternalWriteGuard) -> Result<()> {
                 guard.mark_internal(get_sequence_number(), &file_content_from_paths(&available));
             }
             ok
+        } else if latest.r#type == "IMAGE" {
+            let png = state
+                .db
+                .get_history_detail(latest.id)
+                .ok()
+                .and_then(|detail| detail.image_data_base64)
+                .and_then(|data| BASE64.decode(data).ok());
+            match png.as_ref().and_then(|bytes| png_to_dib(bytes)) {
+                Some(dib) if write_clipboard_dib(&dib) => {
+                    guard.mark_internal_bytes(
+                        get_sequence_number(),
+                        png.as_ref().expect("decoded above"),
+                    );
+                    true
+                }
+                _ => false,
+            }
         } else if write_clipboard_text(&latest.content) {
             let seq = get_sequence_number();
             guard.mark_internal(seq, &latest.content);
@@ -201,6 +227,18 @@ pub fn paste_last(state: &AppState, guard: &InternalWriteGuard) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paste_failure_notice_names_a_missing_file() {
+        assert_eq!(
+            paste_last_failure_notice(&AppError::NotFound("gone".into())),
+            "복원 가능한 파일이 없어 붙여넣지 못했습니다."
+        );
+        assert_eq!(
+            paste_last_failure_notice(&AppError::Internal("Paste last failed".into())),
+            "최근 항목을 붙여넣지 못했습니다."
+        );
+    }
 
     #[test]
     fn held_modifiers_are_released_before_ctrl_v() {

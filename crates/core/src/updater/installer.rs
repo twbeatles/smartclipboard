@@ -442,6 +442,8 @@ pub fn write_update_result(staging_root: &Path, outcome: &UpdateApplyOutcome) ->
 
 /// Read and consume (delete) a pending result file. Returns `None` when
 /// absent; foreign statuses raise instead of being silently dropped.
+/// The file is removed only after it parses: a corrupt file is kept for
+/// diagnosis instead of destroying the only evidence.
 pub fn consume_update_result(staging_root: &Path) -> Result<Option<UpdateApplyOutcome>> {
     let path = staging_root.join(UPDATE_RESULT_FILENAME);
     if !path.exists() {
@@ -449,7 +451,6 @@ pub fn consume_update_result(staging_root: &Path) -> Result<Option<UpdateApplyOu
     }
     let text = fs::read_to_string(&path)
         .map_err(|e| AppError::Internal(format!("Cannot read update result: {}", e)))?;
-    let _ = fs::remove_file(&path);
     let doc: serde_json::Value = serde_json::from_str(&text)
         .map_err(|e| AppError::Internal(format!("Update result is not valid JSON: {}", e)))?;
     let status = doc
@@ -469,7 +470,7 @@ pub fn consume_update_result(staging_root: &Path) -> Result<Option<UpdateApplyOu
             .unwrap_or("")
             .to_string()
     };
-    Ok(Some(UpdateApplyOutcome {
+    let outcome = UpdateApplyOutcome {
         status,
         version: str_field("version"),
         target: PathBuf::from(str_field("target")),
@@ -482,7 +483,25 @@ pub fn consume_update_result(staging_root: &Path) -> Result<Option<UpdateApplyOu
             .get("rolled_back")
             .and_then(|v| v.as_bool())
             .unwrap_or(false),
-    }))
+    };
+    // Only a fully understood result is consumed.
+    let _ = fs::remove_file(&path);
+    Ok(Some(outcome))
+}
+
+/// Moves an unreadable result file aside so the next boot stays silent
+/// while the evidence is preserved for diagnosis. Missing files are a
+/// no-op; an older quarantine is replaced.
+pub fn quarantine_update_result(staging_root: &Path) -> Result<PathBuf> {
+    let path = staging_root.join(UPDATE_RESULT_FILENAME);
+    let quarantined = staging_root.join(format!("{UPDATE_RESULT_FILENAME}.corrupt"));
+    if path.exists() {
+        if quarantined.exists() {
+            fs::remove_file(&quarantined).map_err(AppError::from)?;
+        }
+        fs::rename(&path, &quarantined).map_err(AppError::from)?;
+    }
+    Ok(quarantined)
 }
 
 /// Copy the running executable to a helper path and spawn it detached with

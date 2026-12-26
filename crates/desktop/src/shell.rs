@@ -159,10 +159,14 @@ impl Shell {
             Command::ToggleMini => self.mini.toggle(cx),
             Command::PasteLast => {
                 let state = self.state.clone();
+                let commands = self.commands.clone();
                 cx.background_executor()
                     .spawn(async move {
                         if let Err(e) = paste::paste_last(&state, &state.write_guard) {
                             tracing::warn!("Global-shortcut paste-last failed: {:?}", e);
+                            let _ = commands.try_send(Command::Notice(
+                                paste::paste_last_failure_notice(&e).to_string(),
+                            ));
                         }
                     })
                     .detach();
@@ -197,6 +201,9 @@ impl Shell {
             Command::Event(event) => {
                 if let AppEvent::PrivacyChanged(_) | AppEvent::MonitoringChanged(_) = event {
                     return self.capture_changed(cx);
+                }
+                if let AppEvent::CaptureSkipped { reason } = event {
+                    return self.notify(reason, cx);
                 }
                 if let AppEvent::TitleFetched {
                     title: None,
@@ -308,23 +315,15 @@ impl Tray {
 
 /// What the update helper did since the last start, if anything.
 fn update_notice() -> Option<String> {
-    let outcome = match updates::pending_result() {
-        Ok(outcome) => outcome?,
-        Err(e) => {
-            tracing::warn!("Failed to read the update result: {:?}", e);
-            return None;
+    let result = updates::pending_result();
+    if result.is_err() {
+        tracing::warn!("Failed to read the update result: {:?}", result);
+        // Surface once: move the unreadable file aside so later boots
+        // stay silent while the evidence is preserved.
+        if let Err(e) = updates::quarantine_pending_result() {
+            tracing::warn!("Failed to quarantine the update result: {:?}", e);
         }
-    };
-    if outcome.status == "applied" {
-        // The helper does not know the version; the updated app is this one.
-        return Some(format!(
-            "v{} 버전으로 업데이트했습니다.",
-            env!("CARGO_PKG_VERSION")
-        ));
     }
-    let mut notice = "업데이트를 설치하지 못했습니다.".to_string();
-    if outcome.rolled_back {
-        notice.push_str(" 이전 버전으로 되돌렸습니다.");
-    }
-    Some(notice)
+    // The helper does not know the version; the updated app is this one.
+    updates::update_notice_for(&result, env!("CARGO_PKG_VERSION"))
 }

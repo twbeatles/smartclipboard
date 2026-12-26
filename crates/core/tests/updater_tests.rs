@@ -10,13 +10,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ed25519_dalek::{Signer, SigningKey};
 use smartclipboard_core::errors::AppError;
+use smartclipboard_core::updater::flow::update_notice_for;
 use smartclipboard_core::updater::{
     apply_staged_update, canonical_manifest_payload, cleanup_old_backups, consume_update_result,
     default_manifest_url, fetch_https, is_bootloader_env_key, is_newer_version,
-    parse_apply_update_args, recover_interrupted_replace, relaunch_command,
-    resolve_update_staging_root, stage_artifact, verify_release_manifest, write_update_result,
-    write_update_result_to_path, ApplyRequest, ReleaseManifest, UpdateApplyOutcome,
-    ARTIFACT_MAX_BYTES, EMBEDDED_UPDATE_PUBLIC_KEY_B64,
+    parse_apply_update_args, quarantine_update_result, recover_interrupted_replace,
+    relaunch_command, resolve_update_staging_root, stage_artifact, verify_release_manifest,
+    write_update_result, write_update_result_to_path, ApplyRequest, ReleaseManifest,
+    UpdateApplyOutcome, ARTIFACT_MAX_BYTES, EMBEDDED_UPDATE_PUBLIC_KEY_B64,
 };
 use tempfile::TempDir;
 
@@ -481,6 +482,79 @@ fn test_result_write_consume_roundtrip() {
     )
     .expect("write");
     assert!(consume_update_result(dir.path()).is_err());
+    assert!(
+        dir.path().join("last-update-result.json").exists(),
+        "an unreadable result file must be kept for diagnosis"
+    );
+
+    fs::write(dir.path().join("last-update-result.json"), "{nope").expect("write");
+    assert!(consume_update_result(dir.path()).is_err());
+    assert!(
+        dir.path().join("last-update-result.json").exists(),
+        "a corrupt result file must be kept for diagnosis"
+    );
+}
+
+#[test]
+fn test_update_notice_for_maps_every_outcome() {
+    use std::path::PathBuf;
+
+    assert_eq!(update_notice_for(&Ok(None), "11.0.1"), None);
+
+    let applied = Ok(Some(UpdateApplyOutcome {
+        status: "applied".to_string(),
+        version: "11.0.1".to_string(),
+        target: PathBuf::from("App.exe"),
+        backup: None,
+        message: String::new(),
+        rolled_back: false,
+    }));
+    assert_eq!(
+        update_notice_for(&applied, "11.0.1"),
+        Some("v11.0.1 버전으로 업데이트했습니다.".to_string())
+    );
+
+    let failed = Ok(Some(UpdateApplyOutcome {
+        status: "failed".to_string(),
+        version: String::new(),
+        target: PathBuf::new(),
+        backup: None,
+        message: String::new(),
+        rolled_back: true,
+    }));
+    assert_eq!(
+        update_notice_for(&failed, "11.0.1"),
+        Some("업데이트를 설치하지 못했습니다. 이전 버전으로 되돌렸습니다.".to_string())
+    );
+
+    let broken: Result<Option<UpdateApplyOutcome>, AppError> = Err(AppError::Internal(
+        "Update result is not valid JSON: nope".into(),
+    ));
+    assert_eq!(
+        update_notice_for(&broken, "11.0.1"),
+        Some("업데이트 결과를 확인하지 못했습니다.".to_string())
+    );
+}
+
+#[test]
+fn test_quarantine_update_result_preserves_evidence_once() {
+    let dir = TempDir::new().expect("tempdir");
+    let missing = quarantine_update_result(dir.path()).expect("no-op");
+    assert!(!missing.exists());
+
+    fs::write(dir.path().join("last-update-result.json"), "{nope").expect("write");
+    let quarantined = quarantine_update_result(dir.path()).expect("quarantine");
+    assert!(!dir.path().join("last-update-result.json").exists());
+    assert!(quarantined.exists());
+    assert_eq!(fs::read_to_string(&quarantined).expect("read"), "{nope");
+
+    fs::write(dir.path().join("last-update-result.json"), "{again").expect("write");
+    let again = quarantine_update_result(dir.path()).expect("quarantine again");
+    assert_eq!(
+        again, quarantined,
+        "a second quarantine replaces, never duplicates"
+    );
+    assert_eq!(fs::read_to_string(&again).expect("read"), "{again");
 }
 
 #[test]

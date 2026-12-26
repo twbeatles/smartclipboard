@@ -11,6 +11,12 @@ use crate::events::{AppEvent, EventSink};
 
 const MAX_TEXT_BYTES: usize = 1024 * 1024; // 1 MiB
 
+/// Byte cap for one capture; oversized text is skipped with a notice
+/// instead of silently vanishing.
+pub fn text_within_capture_limit(len: usize) -> bool {
+    len <= MAX_TEXT_BYTES
+}
+
 pub struct ClipboardPipeline {
     app_state: Arc<AppState>,
     write_guard: Arc<InternalWriteGuard>,
@@ -97,8 +103,8 @@ impl ClipboardPipeline {
             _ => return,
         };
 
-        if raw_text.len() > MAX_TEXT_BYTES {
-            tracing::warn!("Clipboard text exceeds 1 MiB limit, skipped");
+        if !text_within_capture_limit(raw_text.len()) {
+            self.skip_oversized();
             return;
         }
 
@@ -139,6 +145,14 @@ impl ClipboardPipeline {
         }
     }
 
+    /// Report an oversized capture instead of dropping it silently.
+    fn skip_oversized(&self) {
+        tracing::warn!("Clipboard text exceeds 1 MiB limit, skipped");
+        (self.events)(AppEvent::CaptureSkipped {
+            reason: "복사한 내용이 너무 커서 저장하지 않았습니다 (1MiB 초과).".to_string(),
+        });
+    }
+
     fn emit_history_changed(&self, id: i64, type_tag: &str, updated: bool) {
         (self.events)(AppEvent::HistoryChanged {
             id,
@@ -150,6 +164,9 @@ impl ClipboardPipeline {
     fn enforce_limit(&self) {
         if let Err(e) = self.app_state.db.enforce_history_limit() {
             tracing::warn!("Failed to enforce history limit: {:?}", e);
+        }
+        if let Err(e) = self.app_state.db.enforce_image_limit() {
+            tracing::warn!("Failed to enforce image limit: {:?}", e);
         }
     }
 
@@ -209,5 +226,34 @@ impl ClipboardPipeline {
                 Ok(rules)
             })
             .unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    #[test]
+    fn oversized_capture_emits_a_notice_event() {
+        assert!(text_within_capture_limit(0));
+        assert!(text_within_capture_limit(1024 * 1024));
+        assert!(!text_within_capture_limit(1024 * 1024 + 1));
+
+        let temp = tempfile::NamedTempFile::new().expect("temp db");
+        let db = crate::database::Database::open_read_write(temp.path()).expect("open");
+        let state = Arc::new(AppState::new(db));
+        let seen: Arc<Mutex<Vec<AppEvent>>> = Arc::new(Mutex::new(Vec::new()));
+        let sink_seen = Arc::clone(&seen);
+        let events: EventSink = Arc::new(move |event| {
+            sink_seen.lock().unwrap().push(event);
+        });
+        let pipeline = ClipboardPipeline::new(state, Arc::new(InternalWriteGuard::new()), events);
+        pipeline.skip_oversized();
+        let got = seen.lock().unwrap();
+        assert!(
+            matches!(got.as_slice(), [AppEvent::CaptureSkipped { .. }]),
+            "oversized capture must notify instead of vanishing"
+        );
     }
 }

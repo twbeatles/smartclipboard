@@ -10,8 +10,8 @@ use serde::Serialize;
 
 use super::{
     check_for_updates, consume_update_result, default_manifest_url, download_artifact_to_stage,
-    launch_update_helper, resolve_public_key_b64, resolve_update_staging_root, UpdateApplyOutcome,
-    UpdateCheck, UPDATE_RESULT_FILENAME,
+    launch_update_helper, quarantine_update_result, resolve_public_key_b64,
+    resolve_update_staging_root, UpdateApplyOutcome, UpdateCheck, UPDATE_RESULT_FILENAME,
 };
 use crate::errors::{AppError, Result};
 use crate::paths::{data_dir_override, DATA_DIR_FLAG};
@@ -196,4 +196,33 @@ pub fn apply(staged_path: &str) -> Result<UpdateApplyDto> {
 /// Read and consume the helper's result file from the previous run.
 pub fn pending_result() -> Result<Option<UpdateApplyOutcome>> {
     consume_update_result(&resolve_update_staging_root(&install_dir()?))
+}
+
+/// Move an unreadable result file aside after it was surfaced once, so
+/// later boots stay silent while the evidence is preserved.
+pub fn quarantine_pending_result() -> Result<PathBuf> {
+    quarantine_update_result(&resolve_update_staging_root(&install_dir()?))
+}
+
+/// Maps a consumed update result to the startup notice. A corrupt or
+/// unknown result is kept on disk for diagnosis, so it must still surface
+/// once instead of vanishing into a warning log.
+pub fn update_notice_for(
+    result: &Result<Option<UpdateApplyOutcome>>,
+    current_version: &str,
+) -> Option<String> {
+    match result {
+        Ok(outcome) => {
+            let outcome = outcome.as_ref()?;
+            if outcome.status == "applied" {
+                return Some(format!("v{} 버전으로 업데이트했습니다.", current_version));
+            }
+            let mut notice = "업데이트를 설치하지 못했습니다.".to_string();
+            if outcome.rolled_back {
+                notice.push_str(" 이전 버전으로 되돌렸습니다.");
+            }
+            Some(notice)
+        }
+        Err(_) => Some("업데이트 결과를 확인하지 못했습니다.".to_string()),
+    }
 }

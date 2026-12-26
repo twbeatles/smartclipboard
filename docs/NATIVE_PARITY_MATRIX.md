@@ -9,6 +9,9 @@
 > 2026-12-24 안내: UI는 Tauri/React에서 GPUI 네이티브(`crates/desktop`)로 전환됐다.
 > 아래의 Tauri·npm·`App.tsx` 서술은 전환 전 기록이며, 현행 검증은 `cargo fmt --check` /
 > `cargo clippy --all-targets -- -D warnings` / `cargo test`를 따른다. 최신 감사 상태는 루트 `PROJECT_AUDIT.md` 참조.
+> 2026-12-26 안내(3차 감사): 아래 §§1-7의 마일스톤·검증 수단·소스 경로 표기는 Tauri 시절의
+> 역사 기록으로 유지한다. 현행 구조·검증 게이트와 다를 수 있으므로, 구현 판단의 근거로 쓰지 말고
+> `AGENTS.md`와 루트 `PROJECT_AUDIT.md` §10(3차 수정 기록)을 따른다.
 
 ---
 
@@ -205,3 +208,35 @@ Python/PyQt6 클래식 에디션은 v11.0.1을 마지막으로 종료됐다. `le
 `build/`, 빈 `src-tauri/`)을 제거하고, 레거시 CI·릴리즈 잡을 삭제했다.
 네이티브 릴리즈 서명에 필요한 매니페스트 생성기만 `tools/build_update_manifest.py`로
 독립시켜 이전 서명과 바이트 동일함을 검증했다. `updates/latest.json`은 v11.0.1에서 동결된다.
+
+## 11. 2026-12-26 3차 감사 수정 기록
+
+루트 `PROJECT_AUDIT.md`(3차 감사, 10건)의 코드 수정 사항을 요약한다. §§1-7은 Tauri 시절 역사 기록으로 유지되며, 아래는 GPUI 현행 구조 기준이다.
+
+| 감사 지적 | 수정 내용 | 검증 |
+|---|---|---|
+| 신규 DB 스키마 분기 | `init_schema`·`migrate_schema`에 UNIQUE 1종+성능 인덱스 5종 추가(관대한 적용), `update_snippet`·컬렉션 중복 앱 검사, 가져오기 스니펫 충돌 스킵 | 빈 DB 회귀 테스트 4건 통과 |
+| 보관함 연속 공개 경합 | `ArmedClipboard` 세대 번호 + 스레드 세대 확인·`until` 실효 검사, 종료 잠금 경고 | 세대 격리 단위 테스트 2건 통과 |
+| 이미지 상한 미구현 | `enforce_image_limit`(최신 20개·고정 제외·`max_images` 설정)을 캡처·부팅·설정 변경 경로에 연결 | 이미지 상한 회귀 테스트 통과 |
+| 1MiB 초과 침묵 | `AppEvent::CaptureSkipped` 신설·셸 알림 연결 | 방출 단위 테스트 통과 |
+| 최근 붙여넣기 IMAGE 제외 | `latest_paste_candidate` 포함 + `paste_last` DIB 분기 | 후보 조회 회귀 테스트 통과 |
+| 일괄 삭제 공백 | `soft_delete_all` 신설, 휴지통 다중 선택·선택 복원/삭제·모두 비우기, 메뉴 "전체 기록 삭제…" | 일괄 이동 회귀 테스트 통과 |
+| 유휴 자동잠금 화면 미반영 | 보관함 다이얼로그 30초 폴링·만료 시 `relock` | 컴파일·기존 스위트 통과(뷰 하네스 없음) |
+| 결과 파일 선삭제 | 파싱 성공 후에만 삭제 | 손상 파일 보존 회귀 테스트 통과 |
+| 가져오기 스킵 미표시 | `(history, snippets, skipped)` 3-튜플 + 토스트 분해 표시 | 충돌 스킵 회귀 테스트 통과 |
+
+## 12. 2026-12-26 5차 감사(2차 수정 라운드) 수정 기록
+
+루트 `PROJECT_AUDIT.md`(5차 감사, 4차 6건 + 신규 3건)의 코드 수정 사항을 요약한다. §§1-7은 Tauri 시절 역사 기록으로 유지되며, 아래는 GPUI 현행 구조 기준이다.
+
+| 감사 지적 | 수정 내용 | 검증 |
+|---|---|---|
+| `max_images` 설정 미적용 | `set_setting`에서 `max_images` 변경 시 `enforce_image_limit` 호출 | 설정 즉시 강제 회귀 테스트 통과 |
+| 보관함 감시 중복·지연 | 세대 번호 단일 감시 + 5초 폴링·잠금 후 종료 | 컴파일·기존 스위트 통과(뷰 하네스 없음) |
+| 손상 결과 침묵 | `update_notice_for` 매핑 + 셸 1회 알림 | 매핑 회귀 테스트 통과 |
+| 가져오기 크기 무제한 | `MAX_IMPORT_BYTES`(100MB) + 코어 진입점 2곳 검사 | 경계·초과 거부 회귀 테스트 통과 |
+| 컬렉션 UNIQUE 미소급 | `ensure_parity_indexes`에 `idx_collections_name_unique` 추가 | 신규·마이그레이션 DB 회귀 테스트 통과 |
+| 전역 붙여넣기 침묵 | `paste_last_failure_notice` + 셸 알림 연결 | 문구 매핑 단위 테스트 통과 |
+| 가져오기 사전 차단 없음 | `import_file`에서 `metadata` 사전 검사 후 읽기 | 100MB 초과 실파일 거부 테스트 통과 |
+| 손상 결과 반복 알림 | 첫 알림 후 `.corrupt` 격리 | 격리 회귀 테스트 통과 |
+| 만료 없는 휴지통 잔류 | purge 시 `deleted_at + 7일` 백필 | 백필 회귀 테스트 통과 |

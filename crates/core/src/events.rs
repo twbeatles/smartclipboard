@@ -21,6 +21,9 @@ pub enum AppEvent {
         title: Option<String>,
         message: String,
     },
+    /// A capture was skipped for a reason the user should know
+    /// (e.g. oversized clipboard content). No list reload is needed.
+    CaptureSkipped { reason: String },
 }
 
 impl AppEvent {

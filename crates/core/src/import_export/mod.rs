@@ -80,6 +80,22 @@ pub fn export_to_json(db: &Database) -> Result<String> {
     serde_json::to_string_pretty(&data).map_err(|e| AppError::Internal(e.to_string()))
 }
 
+/// Upper bound for one import payload. Per-image rows are capped
+/// separately (`MAX_IMAGE_IMPORT_BYTES`); this caps the whole file so a
+/// base64-heavy export cannot spike memory by reading it all at once.
+pub const MAX_IMPORT_BYTES: usize = 100 * 1024 * 1024;
+
+/// Rejects an oversized import payload before parsing it.
+pub fn check_import_size(len: usize) -> Result<()> {
+    if len > MAX_IMPORT_BYTES {
+        return Err(AppError::Internal(format!(
+            "Import payload is too large ({} bytes, limit {} bytes)",
+            len, MAX_IMPORT_BYTES
+        )));
+    }
+    Ok(())
+}
+
 /// Import data from JSON string into database.
 ///
 /// Accepts both the native payload (`history` array) and the Python migration
@@ -87,8 +103,9 @@ pub fn export_to_json(db: &Database) -> Result<String> {
 /// remapped by name, FILE signatures are rebuilt, a pre-import backup is
 /// attempted, and the whole import runs as one transaction that rolls back on
 /// any hard failure. Invalid rows are skipped with a warning instead of
-/// aborting the import.
-pub fn import_from_json(json_str: &str, db: &Database) -> Result<(usize, usize)> {
+/// aborting the import. Returns (history, snippets, skipped) counts.
+pub fn import_from_json(json_str: &str, db: &Database) -> Result<(usize, usize, usize)> {
+    check_import_size(json_str.len())?;
     let root: serde_json::Value = serde_json::from_str(json_str)
         .map_err(|e| AppError::Internal(format!("Invalid JSON format: {}", e)))?;
     let obj = root
@@ -126,6 +143,8 @@ pub fn import_from_json(json_str: &str, db: &Database) -> Result<(usize, usize)>
                 for entry in entries {
                     if import_snippet_entry(conn, entry)? {
                         imported_snippets += 1;
+                    } else {
+                        skipped += 1;
                     }
                 }
             }
@@ -156,7 +175,7 @@ pub fn import_from_json(json_str: &str, db: &Database) -> Result<(usize, usize)>
     if skipped > 0 {
         tracing::warn!("JSON import skipped {} invalid rows", skipped);
     }
-    Ok((imported_history, imported_snippets))
+    Ok((imported_history, imported_snippets, skipped))
 }
 
 const VALID_ITEM_TYPES: &[&str] = &["TEXT", "LINK", "IMAGE", "CODE", "COLOR", "FILE"];
@@ -349,6 +368,24 @@ fn import_snippet_entry(conn: &rusqlite::Connection, entry: &serde_json::Value) 
         .optional()?;
     if existing.is_some() {
         return Ok(false);
+    }
+    // A colliding shortcut must skip the row, not abort the whole import:
+    // the UNIQUE index would otherwise roll back every valid row with it.
+    if let Some(sc) = shortcut {
+        let sc = sc.trim();
+        if !sc.is_empty() {
+            let clash: Option<i64> = conn
+                .query_row(
+                    "SELECT id FROM snippets WHERE shortcut = ?",
+                    rusqlite::params![sc],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if clash.is_some() {
+                tracing::warn!("Skipping snippet with colliding shortcut: {}", sc);
+                return Ok(false);
+            }
+        }
     }
     conn.execute(
         "INSERT INTO snippets (name, content, shortcut, category, created_at) \
@@ -566,8 +603,9 @@ fn upsert_import_item(conn: &rusqlite::Connection, item: &PreparedItem) -> Resul
 /// Accepts the Python layout (header row skipped, positional columns
 /// 내용,유형,시간,고정,사용횟수) and the native layout (named header with
 /// content/type/... columns). IMAGE rows are skipped: binaries never
-/// round-trip through CSV.
-pub fn import_from_csv(csv_str: &str, db: &Database) -> Result<(usize, usize)> {
+/// round-trip through CSV. Returns (history, snippets, skipped) counts.
+pub fn import_from_csv(csv_str: &str, db: &Database) -> Result<(usize, usize, usize)> {
+    check_import_size(csv_str.len())?;
     let mut reader = csv::ReaderBuilder::new()
         .flexible(true)
         .trim(csv::Trim::Fields)
@@ -691,7 +729,7 @@ pub fn import_from_csv(csv_str: &str, db: &Database) -> Result<(usize, usize)> {
     if skipped > 0 {
         tracing::warn!("CSV import skipped {} rows", skipped);
     }
-    Ok((imported, 0))
+    Ok((imported, 0, skipped))
 }
 
 /// Export history to a Markdown document (Python markdown_codec layout).

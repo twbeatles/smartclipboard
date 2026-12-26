@@ -1,5 +1,7 @@
 //! The secure vault. It is unlocked only while its dialog is open.
 
+use std::time::Duration;
+
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -28,6 +30,8 @@ struct VaultView {
     label: Entity<InputState>,
     secret: Entity<InputState>,
     _subscriptions: [Subscription; 3],
+    /// Tells overlapping idle watchers apart: only the newest one may relock.
+    watch_gen: u64,
 }
 
 impl Drop for VaultView {
@@ -107,6 +111,7 @@ impl VaultView {
             label,
             secret,
             _subscriptions: subscriptions,
+            watch_gen: 0,
         }
     }
 
@@ -164,6 +169,7 @@ impl VaultView {
                         this.items = items;
                         Self::clear(&this.password, window, cx);
                         this.label.update(cx, |label, cx| label.focus(window, cx));
+                        this.watch_idle(cx);
                     }
                     Ok(None) => this.fail("비밀번호가 맞지 않습니다.", cx),
                     Err(e) => {
@@ -187,6 +193,35 @@ impl VaultView {
         self.changing_password = false;
         self.items.clear();
         self.fail(message, cx);
+    }
+
+    /// Watches the core idle timeout and locks the dialog when it fires:
+    /// without this, the label list would stay on screen after the key
+    /// was dropped. Only the newest watcher acts; it ends when the dialog
+    /// is locked, superseded, or closed.
+    fn watch_idle(&mut self, cx: &mut Context<Self>) {
+        self.watch_gen = self.watch_gen.wrapping_add(1);
+        let gen = self.watch_gen;
+        let state = self.state.clone();
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(5)).await;
+            let watch = this.update(cx, |this, cx| {
+                if this.watch_gen != gen {
+                    return false;
+                }
+                if state.vault.is_unlocked() {
+                    return true;
+                }
+                if this.unlocked {
+                    this.relock("5분 동안 사용하지 않아 자동으로 잠갔습니다.", cx);
+                }
+                false
+            });
+            if !matches!(watch, Ok(true)) {
+                break;
+            }
+        })
+        .detach();
     }
 
     fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {

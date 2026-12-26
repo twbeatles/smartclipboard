@@ -144,7 +144,9 @@ pub fn read_clipboard_text() -> Option<String> {
 
 /// Writes CF_UNICODETEXT to Windows clipboard.
 /// Reports failure instead of claiming success: the previous clipboard
-/// content is left untouched whenever staging the new data fails.
+/// content is left untouched when staging the new data fails. Once the
+/// clipboard has been emptied, a failed `SetClipboardData` cannot bring
+/// the previous content back; callers keep the database row unchanged.
 pub fn write_clipboard_text(text: &str) -> bool {
     write_clipboard_data(CF_UNICODETEXT, &to_wide(text))
 }

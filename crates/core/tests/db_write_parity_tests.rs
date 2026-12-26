@@ -16,6 +16,106 @@ fn create_temp_db_copy() -> (NamedTempFile, Database) {
 }
 
 #[test]
+fn test_soft_delete_all_moves_only_unpinned_to_trash() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Database::open_read_write(dir.path().join("fresh_clear.db")).expect("open");
+
+    for i in 0..3 {
+        db.add_item(&format!("clear probe {}", i), None, "TEXT")
+            .expect("add");
+    }
+    let (pinned_id, _) = db.add_item("keep me", None, "TEXT").expect("pinned");
+    assert!(db.toggle_pin(pinned_id).expect("pin"));
+
+    let moved = db.soft_delete_all().expect("clear");
+    assert_eq!(moved, 3);
+
+    let remaining = db.list_history(1000).expect("list");
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].id, pinned_id);
+
+    let trash = db.get_trash().expect("trash");
+    assert_eq!(trash.len(), 3);
+}
+
+#[test]
+fn test_latest_paste_candidate_includes_images_newest_first() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Database::open_read_write(dir.path().join("fresh_paste.db")).expect("open");
+
+    db.add_item("older text", None, "TEXT").expect("text");
+    let (image_id, _) = db
+        .add_item("이미지 [2x2]", Some(&[9u8]), "IMAGE")
+        .expect("image");
+    let latest = db
+        .latest_paste_candidate()
+        .expect("candidate")
+        .expect("some");
+    assert_eq!(latest.id, image_id, "images are pasteable too");
+    assert_eq!(latest.r#type, "IMAGE");
+
+    db.add_item("newer text", None, "TEXT").expect("text 2");
+    let latest = db
+        .latest_paste_candidate()
+        .expect("candidate")
+        .expect("some");
+    assert_eq!(latest.content, "newer text", "strictly newest-copy-first");
+}
+
+#[test]
+fn test_image_limit_keeps_newest_and_pinned() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Database::open_read_write(dir.path().join("fresh_images.db")).expect("open");
+
+    // Oldest image stays because it is pinned.
+    let (pinned_id, _) = db
+        .add_item("고정 이미지", Some(&[1u8]), "IMAGE")
+        .expect("pinned image");
+    assert!(db.toggle_pin(pinned_id).expect("pin"));
+
+    for i in 0..25 {
+        db.add_item(&format!("이미지 [{}x{}]", i, i), Some(&[i as u8]), "IMAGE")
+            .expect("image");
+    }
+
+    let removed = db.enforce_image_limit().expect("enforce");
+    assert_eq!(removed, 5, "25 unpinned images must shrink to the 20 cap");
+
+    let images = db
+        .list_history(1000)
+        .expect("list")
+        .into_iter()
+        .filter(|i| i.r#type == "IMAGE")
+        .collect::<Vec<_>>();
+    assert_eq!(images.len(), 21, "20 newest plus the pinned one");
+    assert!(images.iter().any(|i| i.id == pinned_id));
+    assert!(
+        !images.iter().any(|i| i.content == "이미지 [0x0]"),
+        "oldest unpinned image must be pruned first"
+    );
+}
+
+#[test]
+fn test_lowered_max_images_applies_without_new_capture() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Database::open_read_write(dir.path().join("fresh_images_setting.db")).expect("open");
+
+    for i in 0..8 {
+        db.add_item(&format!("이미지 [{}x{}]", i, i), Some(&[i as u8]), "IMAGE")
+            .expect("image");
+    }
+
+    db.set_setting("max_images", "5").expect("lower cap");
+    let images = db
+        .list_history(1000)
+        .expect("list")
+        .into_iter()
+        .filter(|i| i.r#type == "IMAGE")
+        .collect::<Vec<_>>();
+    assert_eq!(images.len(), 5, "lowering max_images must prune at once");
+}
+
+#[test]
 fn test_text_add_and_deduplication() {
     let (_temp, db) = create_temp_db_copy();
 

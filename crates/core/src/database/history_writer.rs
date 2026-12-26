@@ -391,6 +391,29 @@ impl Database {
         })
     }
 
+    /// Move every non-pinned history row to the trash (7-day retention).
+    /// Pinned rows stay. One transaction: any failure rolls everything back.
+    pub fn soft_delete_all(&self) -> Result<usize> {
+        self.with_write(|conn| {
+            let deleted_at = current_timestamp();
+            let expires_at = {
+                let exp = chrono::Local::now() + chrono::Duration::days(7);
+                exp.format("%Y-%m-%d %H:%M:%S").to_string()
+            };
+            let moved = conn.execute(
+                "INSERT INTO deleted_history (original_id, content, image_data, type, \
+                 original_timestamp, tags, note, bookmark, collection_id, pinned, pin_order, \
+                 use_count, url_title, deleted_at, expires_at, file_path, file_signature) \
+                 SELECT id, content, image_data, type, timestamp, tags, note, bookmark, \
+                 collection_id, pinned, pin_order, use_count, url_title, ?, ?, file_path, file_signature \
+                 FROM history WHERE pinned != 1",
+                params![deleted_at, expires_at],
+            )?;
+            conn.execute("DELETE FROM history WHERE pinned != 1", [])?;
+            Ok(moved)
+        })
+    }
+
     /// Restore item from deleted_history back to history
     pub fn restore_item(&self, deleted_id: i64) -> Result<i64> {
         self.with_write(|conn| {
@@ -505,9 +528,52 @@ impl Database {
         })
     }
 
+    /// Default cap for stored image rows (tunable via settings).
+    pub fn max_image_limit(&self) -> i64 {
+        self.get_setting("max_images")
+            .ok()
+            .flatten()
+            .and_then(|v| v.trim().parse::<i64>().ok())
+            .filter(|&n| n >= 0)
+            .unwrap_or(20)
+    }
+
+    /// Deletes oldest non-pinned IMAGE rows beyond the image cap.
+    /// Pinned images are always kept; deletions are permanent, mirroring
+    /// the history cap. Keeps image blobs bounded no matter how high the
+    /// overall history cap is raised.
+    pub fn enforce_image_limit(&self) -> Result<usize> {
+        let max = self.max_image_limit();
+        self.with_conn(|conn| {
+            let count: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM history WHERE type = 'IMAGE' AND pinned != 1",
+                [],
+                |r| r.get(0),
+            )?;
+            if count <= max {
+                return Ok(0);
+            }
+            let deleted = conn.execute(
+                "DELETE FROM history WHERE id IN (SELECT id FROM history \
+                 WHERE type = 'IMAGE' AND pinned != 1 ORDER BY timestamp ASC, id ASC LIMIT ?)",
+                params![count - max],
+            )?;
+            Ok(deleted)
+        })
+    }
+
     /// Permanently removes trash rows past their 7-day retention.
+    /// Legacy rows may lack an expiry: backfill it from the deletion time
+    /// so the same retention applies to them. This only fills in missing
+    /// values and never moves an existing expiry.
     pub fn purge_expired_trash(&self) -> Result<usize> {
         self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE deleted_history SET expires_at = datetime(deleted_at, '+7 days') \
+                 WHERE (expires_at IS NULL OR expires_at = '') \
+                 AND deleted_at IS NOT NULL AND deleted_at != ''",
+                [],
+            )?;
             let deleted = conn.execute(
                 "DELETE FROM deleted_history WHERE expires_at IS NOT NULL \
                  AND expires_at != '' AND expires_at < datetime('now', 'localtime')",

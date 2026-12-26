@@ -162,13 +162,14 @@ impl Database {
 
 impl Database {
     /// Newest pasteable item: strictly newest-copy-first, pinned-first
-    /// ordering does NOT apply. IMAGE rows are skipped (no image restore).
+    /// ordering does NOT apply. IMAGE rows are included (`paste_last`
+    /// restores them through the DIB clipboard path, like `copy_item`).
     pub fn latest_paste_candidate(&self) -> Result<Option<HistoryItem>> {
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, content, type, timestamp, pinned, pin_order, use_count, bookmark, \
                  tags, note, url_title, collection_id, (image_data IS NOT NULL) AS has_image \
-                 FROM history WHERE type != 'IMAGE' \
+                 FROM history \
                  ORDER BY timestamp DESC, id DESC LIMIT 1",
             )?;
             let mut rows = stmt.query([])?;

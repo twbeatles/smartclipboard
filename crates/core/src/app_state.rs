@@ -2,17 +2,19 @@ use crate::clipboard::fetch_title::TitleFetcher;
 use crate::clipboard::internal_guard::InternalWriteGuard;
 use crate::database::Database;
 use crate::vault::VaultManager;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 /// A clipboard write the app must clean up: the SHA-256 of a revealed
-/// secret plus the time until which background/quit cleanup applies.
-/// The secret itself is never stored here.
+/// secret, the time until which background/quit cleanup applies, and the
+/// reveal generation that owns it. The secret itself is never stored here.
+/// Only the thread holding the current generation may clear or disarm.
 #[derive(Clone)]
 pub struct ArmedClipboard {
     pub hash: [u8; 32],
     pub until: Instant,
+    pub generation: u64,
 }
 
 #[derive(Clone)]
@@ -30,6 +32,8 @@ pub struct AppState {
     pub db_readonly: bool,
     /// Hash of a clipboard secret awaiting timed/quit cleanup.
     pub armed_clipboard: Arc<Mutex<Option<ArmedClipboard>>>,
+    /// Reveal counter that tells overlapping secret-clear threads apart.
+    pub clipboard_generation: Arc<AtomicU64>,
 }
 
 impl AppState {
@@ -45,6 +49,7 @@ impl AppState {
             title_fetcher,
             db_readonly: false,
             armed_clipboard: Arc::new(Mutex::new(None)),
+            clipboard_generation: Arc::new(AtomicU64::new(0)),
         }
     }
 }

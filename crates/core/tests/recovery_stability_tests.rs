@@ -2,6 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 use tempfile::NamedTempFile;
 
+use rusqlite::Connection;
 use smartclipboard_core::database::Database;
 
 fn create_temp_db_copy() -> (NamedTempFile, Database) {
@@ -112,6 +113,50 @@ fn test_purge_expired_trash() {
     let purged = db.purge_expired_trash().expect("purge");
     assert_eq!(purged, 1);
     assert_eq!(db.get_trash().expect("trash").len(), 1);
+}
+
+#[test]
+fn test_purge_backfills_missing_expiry_from_deletion_time() {
+    let (_temp, db) = create_temp_db_copy();
+    db.with_conn(|conn| {
+        conn.execute("DELETE FROM deleted_history", [])?;
+        Ok(())
+    })
+    .expect("clear trash");
+    // A legacy row with no expiry but an old deletion time must expire.
+    db.with_conn(|conn| {
+        conn.execute(
+            "INSERT INTO deleted_history (original_id, content, type, deleted_at, expires_at) \
+             VALUES (1, 'old', 'TEXT', '2000-01-02 00:00:00', NULL)",
+            [],
+        )?;
+        // A recent deletion without expiry must be kept with a backfilled date.
+        conn.execute(
+            "INSERT INTO deleted_history (original_id, content, type, deleted_at, expires_at) \
+             VALUES (2, 'new', 'TEXT', datetime('now', 'localtime'), '')",
+            [],
+        )?;
+        Ok(())
+    })
+    .expect("seed legacy rows");
+
+    let purged = db.purge_expired_trash().expect("purge");
+    assert_eq!(purged, 1, "only the old legacy row must expire");
+    let trash = db.get_trash().expect("trash");
+    assert_eq!(trash.len(), 1);
+    let kept_expiry: String = db
+        .with_conn(|conn| {
+            Ok(conn.query_row(
+                "SELECT expires_at FROM deleted_history WHERE original_id = 2",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .expect("kept expiry");
+    assert!(
+        !kept_expiry.is_empty(),
+        "the kept row must carry a backfilled expiry"
+    );
 }
 
 #[test]
@@ -232,6 +277,122 @@ fn test_snippet_shortcut_collision() {
         .expect("same shortcut ok");
     db.update_snippet(b_id, "b", "content b", None, "일반")
         .expect("clear shortcut ok");
+}
+
+fn create_fresh_db(name: &str) -> (tempfile::TempDir, Database) {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Database::open_read_write(dir.path().join(name)).expect("open fresh");
+    (dir, db)
+}
+
+#[test]
+fn test_fresh_db_rejects_duplicate_snippet_shortcut_on_update() {
+    let (_dir, db) = create_fresh_db("fresh_snippet_dup.db");
+    db.add_snippet("a", "content a", Some("Ctrl+1"), "일반")
+        .expect("add a");
+    let b_id = db
+        .add_snippet("b", "content b", Some("Ctrl+2"), "일반")
+        .expect("add b");
+    assert!(
+        db.update_snippet(b_id, "b", "content b", Some("Ctrl+1"), "일반")
+            .is_err(),
+        "updating onto another snippet's shortcut must fail on a fresh DB"
+    );
+    db.update_snippet(b_id, "b", "content b", Some("Ctrl+2"), "일반")
+        .expect("keeping the same shortcut must succeed");
+    db.update_snippet(b_id, "b", "content b", None, "일반")
+        .expect("clearing the shortcut must succeed");
+}
+
+#[test]
+fn test_fresh_db_rejects_duplicate_collection_name() {
+    let (_dir, db) = create_fresh_db("fresh_collection_dup.db");
+    db.add_collection("Work", "📁", "#6366f1").expect("add");
+    assert!(
+        db.add_collection("Work", "📁", "#6366f1").is_err(),
+        "duplicate collection name must fail on a fresh DB"
+    );
+    let other = db
+        .add_collection("Private", "📁", "#6366f1")
+        .expect("add other");
+    assert!(
+        db.update_collection(other, "Work", "📁", "#6366f1")
+            .is_err(),
+        "renaming onto another collection's name must fail on a fresh DB"
+    );
+    db.update_collection(other, "Private", "📁", "#6366f1")
+        .expect("keeping the same name must succeed");
+}
+
+#[test]
+fn test_migrated_db_without_collection_constraint_rejects_duplicates() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("legacy_no_unique.db");
+    {
+        let conn = Connection::open(&path).expect("seed legacy db");
+        conn.execute_batch(
+            "CREATE TABLE collections (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+             name TEXT NOT NULL, icon TEXT, color TEXT, created_at TEXT); \
+             INSERT INTO collections (name, icon, color) VALUES ('Work', 'x', 'y');",
+        )
+        .expect("seed");
+    }
+    let db = Database::open_read_write(&path).expect("migrated DB must keep opening");
+    assert!(
+        db.add_collection("Work", "📁", "#6366f1").is_err(),
+        "duplicate collection name must fail even when the old table lacks UNIQUE"
+    );
+    db.add_collection("Private", "📁", "#6366f1")
+        .expect("a new name must still work");
+}
+
+#[test]
+fn test_fresh_db_has_legacy_parity_indexes() {
+    let (_dir, db) = create_fresh_db("fresh_indexes.db");
+    let names: Vec<String> = db
+        .with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('snippets', 'collections', 'history')",
+            )?;
+            let rows = stmt.query_map([], |r| r.get(0))?;
+            let mut out = Vec::new();
+            for r in rows {
+                out.push(r?);
+            }
+            Ok(out)
+        })
+        .expect("index names");
+    for required in [
+        "idx_snippets_shortcut_unique",
+        "idx_collections_name_unique",
+        "idx_history_timestamp",
+        "idx_history_type",
+        "idx_history_bookmark",
+        "idx_history_pinned",
+        "idx_history_file_signature",
+    ] {
+        assert!(
+            names.contains(&required.to_string()),
+            "fresh DB must carry {} like the legacy edition",
+            required
+        );
+    }
+    // Collections carry their uniqueness as a table constraint (autoindex),
+    // which enforces the same policy without a legacy-named index.
+    let collections_unique: bool = db
+        .with_conn(|conn| {
+            Ok(conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master \
+                 WHERE tbl_name = 'collections' AND sql LIKE '%UNIQUE%')",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .expect("collections unique check");
+    assert!(
+        collections_unique,
+        "fresh DB must keep collections.name unique like the legacy edition"
+    );
 }
 
 #[test]

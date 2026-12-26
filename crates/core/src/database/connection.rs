@@ -69,9 +69,32 @@ impl Database {
         Ok(())
     }
 
+    /// Legacy parity indexes (snippet shortcut uniqueness, history query
+    /// plans). Best-effort: a database that already holds conflicting
+    /// duplicates (possible on early native builds) keeps opening, and the
+    /// app-level checks stop new ones.
+    fn ensure_parity_indexes(conn: &Connection) {
+        for sql in [
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_snippets_shortcut_unique \
+             ON snippets(shortcut) WHERE shortcut IS NOT NULL AND shortcut != ''",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_collections_name_unique \
+             ON collections(name)",
+            "CREATE INDEX IF NOT EXISTS idx_history_timestamp ON history(timestamp)",
+            "CREATE INDEX IF NOT EXISTS idx_history_type ON history(type)",
+            "CREATE INDEX IF NOT EXISTS idx_history_bookmark ON history(bookmark)",
+            "CREATE INDEX IF NOT EXISTS idx_history_pinned ON history(pinned)",
+            "CREATE INDEX IF NOT EXISTS idx_history_file_signature ON history(file_signature)",
+        ] {
+            if let Err(e) = conn.execute_batch(sql) {
+                tracing::warn!("Parity index skipped (open continues): {}", e);
+            }
+        }
+    }
+
     pub fn init_schema(&self) -> Result<()> {
         self.with_conn(|conn| {
             Self::drop_broken_triggers(conn)?;
+            Self::ensure_parity_indexes(conn);
             conn.execute_batch(
                 "CREATE TABLE IF NOT EXISTS history (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -256,6 +279,8 @@ impl Database {
                     ("file_signature", "file_signature TEXT DEFAULT ''"),
                 ],
             )?;
+
+            Self::ensure_parity_indexes(conn);
 
             if version < Self::SCHEMA_VERSION {
                 conn.execute(

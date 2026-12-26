@@ -645,7 +645,16 @@ impl MainView {
                 .await;
             let _ = this.update_in(cx, |_, window, cx| {
                 let message = match result {
-                    Ok(count) => format!("{count}개를 가져왔습니다."),
+                    Ok(summary) => {
+                        let mut text = format!(
+                            "기록 {}개, 스니펫 {}개를 가져왔습니다.",
+                            summary.history, summary.snippets
+                        );
+                        if summary.skipped > 0 {
+                            text.push_str(&format!(" {}개는 건너뛰었습니다.", summary.skipped));
+                        }
+                        text
+                    }
                     Err(e) => {
                         tracing::error!("Import failed: {:?}", e);
                         format!("가져오지 못했습니다. {e}")
@@ -655,6 +664,38 @@ impl MainView {
             });
         })
         .detach();
+    }
+
+    fn clear_history(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let this = cx.weak_entity();
+        confirm(
+            "전체 기록 삭제",
+            "고정한 항목을 제외한 모든 기록을 휴지통으로 옮깁니다.",
+            "휴지통으로 이동",
+            true,
+            move |window, cx| {
+                let _ = this.update(cx, |this, cx| {
+                    jobs::edit(
+                        &this.state,
+                        &this.events,
+                        window,
+                        cx,
+                        move |state| state.db.soft_delete_all(),
+                        |_, result, window, cx| match result {
+                            Ok(moved) => {
+                                toast(format!("{moved}개를 휴지통으로 옮겼습니다."), window, cx)
+                            }
+                            Err(e) => {
+                                tracing::error!("Clear history failed: {:?}", e);
+                                toast("기록을 삭제하지 못했습니다.", window, cx);
+                            }
+                        },
+                    );
+                });
+            },
+            window,
+            cx,
+        );
     }
 
     fn check_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -922,6 +963,7 @@ impl MainView {
                     .item(item("휴지통", |this, window, cx| {
                         trash::open(&this.state, &this.events, window, cx)
                     }))
+                    .item(item("전체 기록 삭제…", Self::clear_history))
                     .separator()
                     .submenu("내보내기", window, cx, move |menu, _, _| {
                         ExportKind::ALL.into_iter().fold(menu, |menu, kind| {
@@ -1424,16 +1466,62 @@ fn documents_dir() -> PathBuf {
     }
 }
 
-fn import_file(state: &AppState, path: PathBuf) -> smartclipboard_core::errors::Result<usize> {
+#[derive(Debug)]
+struct ImportSummary {
+    history: usize,
+    snippets: usize,
+    skipped: usize,
+}
+
+fn import_file(
+    state: &AppState,
+    path: PathBuf,
+) -> smartclipboard_core::errors::Result<ImportSummary> {
+    // Reject an oversized file before reading it: the core length check
+    // would only fire after the whole file is already in memory.
+    let len = std::fs::metadata(&path)
+        .map(|m| m.len() as usize)
+        .unwrap_or(usize::MAX);
+    import_export::check_import_size(len)?;
     let text = std::fs::read_to_string(&path)?;
     let text = text.trim_start_matches('\u{feff}');
     let is_csv = path
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("csv"));
-    let (imported, _) = if is_csv {
+    let (history, snippets, skipped) = if is_csv {
         import_export::import_from_csv(text, &state.db)
     } else {
         import_export::import_from_json(text, &state.db)
     }?;
-    Ok(imported)
+    Ok(ImportSummary {
+        history,
+        snippets,
+        skipped,
+    })
+}
+
+#[cfg(test)]
+mod import_file_tests {
+    use super::*;
+
+    #[test]
+    fn oversized_import_file_is_rejected_before_reading() {
+        let probe_dir =
+            std::env::temp_dir().join(format!("sc-import-probe-{}", std::process::id()));
+        std::fs::create_dir_all(&probe_dir).expect("probe dir");
+        let path = probe_dir.join("huge.json");
+        let big = vec![b'x'; import_export::MAX_IMPORT_BYTES + 1];
+        std::fs::write(&path, &big).expect("probe file");
+        drop(big);
+        let state = AppState::new(
+            smartclipboard_core::database::Database::open_read_write(probe_dir.join("probe.db"))
+                .expect("probe db"),
+        );
+        let err = import_file(&state, path).expect_err("oversized file must be rejected");
+        assert!(
+            err.to_string().contains("too large"),
+            "unexpected error: {err}"
+        );
+        std::fs::remove_dir_all(&probe_dir).ok();
+    }
 }

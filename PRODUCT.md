@@ -6,6 +6,8 @@
 
 web
 
+<!-- `web`은 스키마에 Windows 값이 없어서 고른 자리표시자다. 이 제품은 Windows 10/11 데스크톱 앱이다. -->
+
 Windows 10/11 데스크톱 앱이다. 스키마에 Windows 값이 없어 `web`으로 적지만, UI는 웹뷰가 아니라 GPUI(`crates/desktop`)로 그린다. 브라우저 전용 규칙(CSS, DOM)은 적용되지 않는다.
 
 ## Users
