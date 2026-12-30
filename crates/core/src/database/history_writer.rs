@@ -111,6 +111,10 @@ impl Database {
     }
 
     /// Replace text history item, merging metadata into an existing duplicate when needed.
+    ///
+    /// Deliberately keeps the row's `timestamp`: a palette edit revises the
+    /// item in place instead of bumping it to the top like a fresh capture
+    /// (`add_item` duplicate path) does.
     #[allow(clippy::type_complexity)]
     pub fn replace_text_item_or_merge(
         &self,
@@ -391,6 +395,11 @@ impl Database {
         })
     }
 
+    /// Safety valve for pathological clear-all loops: the 7-day purge is
+    /// the primary bound, but repeated full clears within a week could
+    /// otherwise pile up at `max_history` rows per clear.
+    pub const MAX_TRASH_ROWS: i64 = 5000;
+
     /// Move every non-pinned history row to the trash (7-day retention).
     /// Pinned rows stay. One transaction: any failure rolls everything back.
     pub fn soft_delete_all(&self) -> Result<usize> {
@@ -410,6 +419,14 @@ impl Database {
                 params![deleted_at, expires_at],
             )?;
             conn.execute("DELETE FROM history WHERE pinned != 1", [])?;
+            // Keep only the newest trash: lexical `deleted_at` matches the
+            // `%Y-%m-%d %H:%M:%S` layout, with `id` breaking same-second ties.
+            conn.execute(
+                "DELETE FROM deleted_history WHERE id NOT IN \
+                 (SELECT id FROM deleted_history \
+                  ORDER BY deleted_at DESC, id DESC LIMIT ?)",
+                params![Self::MAX_TRASH_ROWS],
+            )?;
             Ok(moved)
         })
     }
@@ -579,6 +596,21 @@ impl Database {
                  AND expires_at != '' AND expires_at < datetime('now', 'localtime')",
                 [],
             )?;
+            // Rows without even a deletion time cannot age out; count them
+            // for diagnosis instead of deleting blindly.
+            let ageless: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM deleted_history \
+                 WHERE (deleted_at IS NULL OR deleted_at = '') \
+                 AND (expires_at IS NULL OR expires_at = '')",
+                [],
+                |row| row.get(0),
+            )?;
+            if ageless > 0 {
+                tracing::debug!(
+                    "Trash rows without deletion time are kept (no retention basis): {}",
+                    ageless
+                );
+            }
             Ok(deleted)
         })
     }

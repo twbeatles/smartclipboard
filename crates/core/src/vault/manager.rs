@@ -22,6 +22,10 @@ pub struct VaultManager {
     fernet: Mutex<Option<Fernet>>,
     last_activity: Mutex<Instant>,
     lock_timeout: Duration,
+    /// Serializes password rotation against secret reads/writes: without
+    /// this, a row added between the change snapshot and the re-encryption
+    /// write would stay encrypted with the retired key.
+    rotation: Mutex<()>,
 }
 
 impl Default for VaultManager {
@@ -37,6 +41,7 @@ impl VaultManager {
             fernet: Mutex::new(None),
             last_activity: Mutex::new(Instant::now()),
             lock_timeout: Duration::from_secs(300), // 5 minutes default
+            rotation: Mutex::new(()),
         }
     }
 
@@ -68,11 +73,18 @@ impl VaultManager {
 
     /// Sets master password for the first time
     pub fn set_master_password(&self, password: &str, db: &Database) -> Result<()> {
-        if password.len() < 8 {
+        // Character count, not bytes: the policy is "8자 이상" and the UI
+        // enforces `chars().count()`. A byte check would accept 4 CJK
+        // characters (~12 bytes) as a valid master password.
+        if password.chars().count() < 8 {
             return Err(AppError::Crypto(
                 "Password must be at least 8 characters".into(),
             ));
         }
+        let _rot = self
+            .rotation
+            .lock()
+            .map_err(|e| AppError::Internal(format!("Vault rotation lock poisoned: {}", e)))?;
 
         let mut salt = [0u8; SALT_LEN];
         getrandom::fill(&mut salt)
@@ -173,11 +185,18 @@ impl VaultManager {
         new_pwd: &str,
         db: &Database,
     ) -> Result<()> {
-        if new_pwd.len() < 8 {
+        // Same character-count policy as `set_master_password`.
+        if new_pwd.chars().count() < 8 {
             return Err(AppError::Crypto(
                 "New password must be at least 8 characters".into(),
             ));
         }
+        // Hold across the decrypt snapshot and the re-encryption write so a
+        // concurrent `add_secret` cannot slip a row in with the retired key.
+        let _rot = self
+            .rotation
+            .lock()
+            .map_err(|e| AppError::Internal(format!("Vault rotation lock poisoned: {}", e)))?;
         if !self.unlock(current_pwd, db)? {
             self.lock();
             return Err(AppError::Crypto(
@@ -269,6 +288,10 @@ impl VaultManager {
 
     pub fn add_secret(&self, label: &str, secret_text: &str, db: &Database) -> Result<i64> {
         self.touch();
+        let _rot = self
+            .rotation
+            .lock()
+            .map_err(|e| AppError::Internal(format!("Vault rotation lock poisoned: {}", e)))?;
         let lock = self
             .fernet
             .lock()
@@ -292,6 +315,12 @@ impl VaultManager {
 
     pub fn get_secret(&self, item_id: i64, db: &Database) -> Result<String> {
         self.touch();
+        // A read racing a rotation could fetch a row already re-encrypted
+        // with the new key while `fernet` still holds the old one.
+        let _rot = self
+            .rotation
+            .lock()
+            .map_err(|e| AppError::Internal(format!("Vault rotation lock poisoned: {}", e)))?;
         let lock = self
             .fernet
             .lock()
@@ -336,6 +365,10 @@ impl VaultManager {
 
     pub fn delete_secret(&self, item_id: i64, db: &Database) -> Result<()> {
         self.touch();
+        let _rot = self
+            .rotation
+            .lock()
+            .map_err(|e| AppError::Internal(format!("Vault rotation lock poisoned: {}", e)))?;
         db.with_conn(|conn| {
             conn.execute("DELETE FROM secure_vault WHERE id = ?", params![item_id])?;
             Ok(())
@@ -352,6 +385,74 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let db = Database::open_read_write(dir.path().join(name)).expect("open");
         (dir, db)
+    }
+
+    #[test]
+    fn short_multibyte_password_is_rejected_by_character_count() {
+        let (_dir, db) = temp_db("vault_pw_chars.db");
+        let manager = VaultManager::new();
+        // 4 CJK characters are 12 bytes: a byte check would accept them.
+        assert!("한글네자".chars().count() < 8);
+        assert!("한글네자".len() >= 8);
+        assert!(manager.set_master_password("한글네자", &db).is_err());
+        assert!(manager
+            .set_master_password("한글여덟자입니다테스트", &db)
+            .is_ok());
+        // Change path enforces the same character-count policy.
+        assert!(manager
+            .change_master_password("한글여덟자입니다테스트", "짧다", &db)
+            .is_err());
+        assert!(manager
+            .change_master_password("한글여덟자입니다테스트", "새한글여덟자입니다", &db)
+            .is_ok());
+    }
+
+    #[test]
+    fn concurrent_add_during_password_change_stays_readable() {
+        use std::sync::Arc;
+        let (_dir, db) = temp_db("vault_rotation.db");
+        let manager = Arc::new(VaultManager::new());
+        manager
+            .set_master_password("rotation-test-1", &db)
+            .expect("setup");
+        for round in 0..3 {
+            let db = Database::open_read_write(db.path()).expect("reopen");
+            for i in 0..20 {
+                manager
+                    .add_secret(&format!("base-{round}-{i}"), "base-secret", &db)
+                    .expect("base add");
+            }
+            let new_pwd = format!("rotation-test-{}", round + 2);
+            let adder_manager = Arc::clone(&manager);
+            let adder_db = Database::open_read_write(db.path()).expect("reopen");
+            let adder = std::thread::spawn(move || {
+                for i in 0..10 {
+                    let _ = adder_manager.add_secret(
+                        &format!("race-{round}-{i}"),
+                        "race-secret",
+                        &adder_db,
+                    );
+                }
+            });
+            manager
+                .change_master_password(
+                    &format!("rotation-test-{}", round + 1),
+                    &new_pwd,
+                    &Database::open_read_write(db.path()).expect("reopen"),
+                )
+                .expect("change");
+            adder.join().expect("adder thread");
+            // Every row written before, during, or after the rotation must
+            // decrypt with the new password.
+            let check_db = Database::open_read_write(db.path()).expect("reopen");
+            assert!(manager.unlock(&new_pwd, &check_db).expect("unlock"));
+            let items = manager.list_secrets(&check_db).expect("list");
+            for item in &items {
+                let secret = manager.get_secret(item.id, &check_db).expect("readable");
+                assert!(secret == "base-secret" || secret == "race-secret");
+            }
+            assert!(!items.is_empty());
+        }
     }
 
     #[test]

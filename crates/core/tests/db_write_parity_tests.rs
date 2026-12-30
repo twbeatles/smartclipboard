@@ -201,6 +201,60 @@ fn test_replace_text_or_merge() {
 }
 
 #[test]
+fn test_replace_text_keeps_position_instead_of_bumping() {
+    let (_temp, db) = create_temp_db_copy();
+
+    // Two rows with a second gap so the timestamps visibly differ.
+    let (id_old, _) = db.add_item("고정된_옛날글", None, "TEXT").expect("add old");
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    let (id_new, _) = db.add_item("최신글", None, "TEXT").expect("add new");
+
+    let before = db.get_history_detail(id_old).expect("old detail");
+    let updated_id = db
+        .replace_text_item_or_merge(id_old, "고친_옛날글", "TEXT")
+        .expect("replace");
+    assert_eq!(updated_id, id_old);
+    let after = db.get_history_detail(id_old).expect("old detail again");
+    assert_eq!(after.content, "고친_옛날글");
+    assert_eq!(
+        after.timestamp, before.timestamp,
+        "A palette edit revises in place; only a fresh capture bumps recency"
+    );
+    // Ordering still puts the untouched newer row ahead of the edited one.
+    let listed = db.list_history(100).expect("list");
+    let pos = |id: i64| {
+        listed
+            .iter()
+            .position(|item| item.id == id)
+            .expect("row listed")
+    };
+    assert!(
+        pos(id_new) < pos(id_old),
+        "the edited row must not jump ahead of a newer capture"
+    );
+}
+
+#[test]
+fn test_trash_is_capped_on_clear_all() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Database::open_read_write(dir.path().join("trash_cap.db")).expect("open");
+    // Fill past the safety valve, then clear: trash must be cut to the cap.
+    for i in 0..(Database::MAX_TRASH_ROWS + 100) {
+        db.add_item(&format!("trash-cap-{i}"), None, "TEXT")
+            .expect("add");
+    }
+    let moved = db.soft_delete_all().expect("clear all");
+    assert_eq!(moved as i64, Database::MAX_TRASH_ROWS + 100);
+    let trash: i64 = db
+        .with_conn(|conn| {
+            Ok(conn.query_row("SELECT COUNT(*) FROM deleted_history", [], |r| r.get(0))?)
+        })
+        .expect("count trash");
+    assert_eq!(trash, Database::MAX_TRASH_ROWS);
+    assert_eq!(db.list_history(10).expect("list").len(), 0);
+}
+
+#[test]
 fn test_fts_trigger_automatic_update_on_write() {
     let (_temp, db) = create_temp_db_copy();
 

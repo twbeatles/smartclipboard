@@ -4,8 +4,8 @@ use tempfile::NamedTempFile;
 
 use smartclipboard_core::database::Database;
 use smartclipboard_core::import_export::{
-    check_import_size, export_to_csv, export_to_json, import_from_csv, import_from_json,
-    MAX_IMPORT_BYTES,
+    check_export_size, check_import_size, export_size_estimate, export_to_csv, export_to_json,
+    export_to_markdown, import_from_csv, import_from_json, MAX_EXPORT_BYTES, MAX_IMPORT_BYTES,
 };
 use smartclipboard_core::paths::resolve_app_data_dir;
 
@@ -38,6 +38,37 @@ fn test_import_size_cap_rejects_huge_payloads_before_parsing() {
     assert!(import_from_json(&big, &db).is_err());
     assert!(import_from_csv(&big, &db).is_err());
     assert_eq!(db.list_history(10).expect("list").len(), 0);
+}
+
+#[test]
+fn test_export_size_cap_bounds_all_formats() {
+    assert!(check_export_size(0).is_ok());
+    assert!(check_export_size(MAX_EXPORT_BYTES as u64).is_ok());
+    assert!(check_export_size(MAX_EXPORT_BYTES as u64 + 1).is_err());
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Database::open_read_write(dir.path().join("export_cap.db")).expect("open");
+    // Text plus an image blob: the JSON estimate must cover the payload
+    // (Base64 inflation included) and stay above every finished export.
+    db.add_item("export-cap-text", None, "TEXT").expect("add");
+    db.add_item("이미지 [1x1]", Some(&vec![7u8; 1024]), "IMAGE")
+        .expect("add image");
+    let json_est = export_size_estimate(&db, true).expect("estimate");
+    let md_est = export_size_estimate(&db, false).expect("estimate");
+    let json = export_to_json(&db).expect("json export");
+    let csv = export_to_csv(&db).expect("csv export");
+    let md = export_to_markdown(&db).expect("markdown export");
+    assert!(
+        json_est >= json.len() as u64,
+        "estimate must bound JSON output"
+    );
+    assert!(
+        md_est >= md.len() as u64,
+        "estimate must bound Markdown output"
+    );
+    assert!(csv.contains("export-cap-text"));
+    // Blobs excluded from the text-only estimates still leave headroom.
+    assert!(md_est >= csv.len() as u64);
 }
 
 #[test]

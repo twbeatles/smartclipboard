@@ -18,26 +18,38 @@ pub fn apply_copy_rules(mut text: String, rules: &[CopyRule]) -> String {
             continue;
         }
 
-        if let Ok(re) = Regex::new(&rule.pattern) {
-            if re.is_match(&text) {
-                match rule.action.as_str() {
-                    "trim" => {
-                        text = text.trim().to_string();
-                    }
-                    "lowercase" => {
-                        text = text.to_lowercase();
-                    }
-                    "uppercase" => {
-                        text = text.to_uppercase();
-                    }
-                    "remove_newlines" => {
-                        text = text.replace('\n', " ").replace('\r', "");
-                    }
-                    "custom_replace" => {
-                        text = re.replace_all(&text, rule.replacement.as_str()).to_string();
-                    }
-                    _ => {}
+        let re = match Regex::new(&rule.pattern) {
+            Ok(re) => re,
+            // A broken rule must be visible, not silently dead: legacy rows
+            // can carry patterns the current engine rejects.
+            Err(e) => {
+                tracing::warn!(
+                    "Skipping copy rule '{}' with invalid pattern {:?}: {}",
+                    rule.name,
+                    rule.pattern,
+                    e
+                );
+                continue;
+            }
+        };
+        if re.is_match(&text) {
+            match rule.action.as_str() {
+                "trim" => {
+                    text = text.trim().to_string();
                 }
+                "lowercase" => {
+                    text = text.to_lowercase();
+                }
+                "uppercase" => {
+                    text = text.to_uppercase();
+                }
+                "remove_newlines" => {
+                    text = text.replace('\n', " ").replace('\r', "");
+                }
+                "custom_replace" => {
+                    text = re.replace_all(&text, rule.replacement.as_str()).to_string();
+                }
+                _ => {}
             }
         }
     }

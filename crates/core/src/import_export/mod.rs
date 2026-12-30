@@ -42,6 +42,9 @@ pub struct ExportHistoryItem {
 
 /// Export full database to JSON string matching Python's json_codec format
 pub fn export_to_json(db: &Database) -> Result<String> {
+    // Refuse before loading a single blob: the estimate is authoritative
+    // for the reject path, the finished length for the accept path.
+    check_export_size(export_size_estimate(db, true)?)?;
     let collections = db.get_collections()?;
     let snippets = db.get_snippets()?;
 
@@ -77,13 +80,58 @@ pub fn export_to_json(db: &Database) -> Result<String> {
         snippets,
     };
 
-    serde_json::to_string_pretty(&data).map_err(|e| AppError::Internal(e.to_string()))
+    let text =
+        serde_json::to_string_pretty(&data).map_err(|e| AppError::Internal(e.to_string()))?;
+    check_export_size(text.len() as u64)?;
+    Ok(text)
 }
 
 /// Upper bound for one import payload. Per-image rows are capped
 /// separately (`MAX_IMAGE_IMPORT_BYTES`); this caps the whole file so a
 /// base64-heavy export cannot spike memory by reading it all at once.
 pub const MAX_IMPORT_BYTES: usize = 100 * 1024 * 1024;
+
+/// Upper bound for one export payload, mirroring the import cap. Exports
+/// assemble a single in-memory string, so an unbounded database would spike
+/// memory and hold the single DB connection while building it.
+pub const MAX_EXPORT_BYTES: usize = 100 * 1024 * 1024;
+
+/// Rejects an export payload over the cap. Used twice: once on a cheap
+/// SQL estimate before any blob is loaded, and once on the finished text.
+pub fn check_export_size(len: u64) -> Result<()> {
+    if len > MAX_EXPORT_BYTES as u64 {
+        return Err(AppError::Internal(format!(
+            "Export payload is too large ({} bytes, limit {} bytes)",
+            len, MAX_EXPORT_BYTES
+        )));
+    }
+    Ok(())
+}
+
+/// Cheap upper bound for an export without loading any blob: total content
+/// bytes plus per-row framing overhead, with image bytes doubled for the
+/// Base64 inflation JSON applies. Callers pass `include_images = false`
+/// for formats that skip binaries (CSV, Markdown).
+pub fn export_size_estimate(db: &Database, include_images: bool) -> Result<u64> {
+    let (rows, content_bytes, image_bytes): (i64, i64, i64) = db.with_conn(|conn| {
+        let row: (i64, i64, i64) = conn.query_row(
+            "SELECT COUNT(*), COALESCE(SUM(LENGTH(content)), 0), \
+             COALESCE(SUM(LENGTH(image_data)), 0) FROM history",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?;
+        Ok(row)
+    })?;
+    let rows = rows.max(0) as u64;
+    let content = content_bytes.max(0) as u64;
+    let images = image_bytes.max(0) as u64;
+    // Per-row framing (JSON keys, CSV columns, Markdown fences), rounded up.
+    let mut estimate = content.saturating_add(rows.saturating_mul(1024));
+    if include_images {
+        estimate = estimate.saturating_add(images.saturating_mul(2));
+    }
+    Ok(estimate)
+}
 
 /// Rejects an oversized import payload before parsing it.
 pub fn check_import_size(len: usize) -> Result<()> {
@@ -736,6 +784,8 @@ pub fn import_from_csv(csv_str: &str, db: &Database) -> Result<(usize, usize, us
 pub fn export_to_markdown(db: &Database) -> Result<String> {
     use crate::database::file_paths::file_paths_from_content;
 
+    // Markdown skips image binaries, so blobs are excluded from the bound.
+    check_export_size(export_size_estimate(db, false)?)?;
     let items = db.list_history_all()?;
     let mut out = String::new();
     out.push_str("# SmartClipboard Pro 히스토리\n\n");
@@ -795,11 +845,14 @@ pub fn export_to_markdown(db: &Database) -> Result<String> {
         }
         out.push_str("---\n\n");
     }
+    check_export_size(out.len() as u64)?;
     Ok(out)
 }
 
 /// Export text history items to CSV string
 pub fn export_to_csv(db: &Database) -> Result<String> {
+    // CSV skips IMAGE rows, so blobs are excluded from the bound.
+    check_export_size(export_size_estimate(db, false)?)?;
     let items = db.list_history_all()?;
     let mut wtr = csv::Writer::from_writer(vec![]);
 
@@ -837,5 +890,6 @@ pub fn export_to_csv(db: &Database) -> Result<String> {
     let bytes = wtr
         .into_inner()
         .map_err(|e| AppError::Internal(e.to_string()))?;
+    check_export_size(bytes.len() as u64)?;
     String::from_utf8(bytes).map_err(|e| AppError::Internal(e.to_string()))
 }

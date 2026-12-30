@@ -292,4 +292,15 @@ mod tests {
         assert!(!generation_is_current(&slot, 1));
         disarm_if_generation(&slot, 1); // must not panic
     }
+
+    #[test]
+    fn broken_database_surfaces_an_error_instead_of_panicking() {
+        let dir = std::env::temp_dir().join(format!("sc-broken-db-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).ok();
+        // A directory is not a database: read-write and read-only opens
+        // both fail, so the caller (main) gets an Err to report and exit
+        // with instead of an `expect` panic.
+        assert!(open_app_state(&dir).is_err());
+        std::fs::remove_dir(&dir).ok();
+    }
 }

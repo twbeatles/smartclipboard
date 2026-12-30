@@ -12,7 +12,7 @@ Root Cargo workspace; build output is in `target/`.
 - `docs/` — `NATIVE_PARITY_MATRIX.md` (parity tracker), `gpui-ui-stack-design.md`
   (why and how the UI moved from Tauri to GPUI)
 - `PRODUCT.md`, `DESIGN.md` — product truth and design system for UI work
-- `PROJECT_AUDIT.md` — 기능·런타임 안정성 감사 보고서(5차 2026-12-26 작성, 9건 지적 수정 반영)
+- `PROJECT_AUDIT.md` — 기능·런타임 안정성 감사 보고서(6차 2026-12-30 작성, 5건 지적·공백·문서 불일치 수정 반영)
 - `legacy/` is untracked local leftover (retired Python edition), not a build input; ignore it.
 
 `claude.md` and `.gemini/GEMINI.md` are short pointers now; this file is the

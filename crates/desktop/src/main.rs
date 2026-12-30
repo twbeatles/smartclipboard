@@ -45,7 +45,29 @@ fn main() {
 
     let db_path = paths::resolve_db_path();
     tracing::info!("Connecting to SQLite database at: {:?}", db_path);
-    let state = services::open_app_state(&db_path).expect("Failed to initialize database");
+    // Never panic on a broken database: a GUI app that dies before painting
+    // leaves the user with no reason and no next step.
+    let state = match services::open_app_state(&db_path) {
+        Ok(state) => state,
+        Err(e) => {
+            tracing::error!("Failed to initialize database at {:?}: {:?}", db_path, e);
+            eprintln!(
+                "SmartClipboard Pro를 시작하지 못했습니다.\n데이터베이스를 열지 못했습니다: {:?}\n경로: {}\n권한·디스크 여유 공간을 확인한 뒤 다시 실행해 주세요. \
+                 다른 폴더의 DB를 쓰려면 --data-dir <폴더> 로 지정할 수 있습니다.",
+                db_path,
+                e
+            );
+            std::process::exit(1);
+        }
+    };
+    // An adjacent (working-directory) database is easy to mistake for lost
+    // history when the launch folder changes, so say so once on the record,
+    // not just in the log.
+    if db_path != paths::resolve_app_data_dir().join("clipboard_history_v6.db") {
+        let _ = commands.try_send(shell::Command::Notice(
+            "작업 폴더 옆의 데이터베이스를 사용 중입니다. 실행 위치에 따라 다른 기록이 열릴 수 있습니다.".into(),
+        ));
+    }
 
     gpui_kit::application()
         .with_assets(icons::AppAssets)

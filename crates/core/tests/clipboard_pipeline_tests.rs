@@ -94,6 +94,32 @@ fn test_copy_rules_engine() {
 }
 
 #[test]
+fn test_broken_copy_rule_is_skipped_visibly() {
+    let rules = vec![
+        CopyRule {
+            id: 1,
+            name: "Broken legacy rule".into(),
+            pattern: "([invalid".into(),
+            action: "uppercase".into(),
+            replacement: "".into(),
+            enabled: true,
+            priority: 1,
+        },
+        CopyRule {
+            id: 2,
+            name: "Good rule".into(),
+            pattern: r"foo".into(),
+            action: "custom_replace".into(),
+            replacement: "bar".into(),
+            enabled: true,
+            priority: 2,
+        },
+    ];
+    // Must not panic, must leave the text to the surviving rules.
+    assert_eq!(apply_copy_rules("has foo".to_string(), &rules), "has bar");
+}
+
+#[test]
 fn test_internal_write_guard() {
     let guard = InternalWriteGuard::new();
     let secret = "InternalClipboardContent!@#";

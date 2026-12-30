@@ -36,8 +36,21 @@ pub fn resolve_app_data_dir() -> PathBuf {
         tracing::warn!("LOCALAPPDATA is not set; falling back to current directory");
     }
 
-    // 3. Fallback to current directory
-    PathBuf::from(".")
+    // 3. Fallback to current directory. Probe writability now so a
+    // read-only working directory (e.g. Program Files) fails with a clear
+    // log line instead of a confusing database error later.
+    let cwd = PathBuf::from(".");
+    let probe = format!(".smartclipboard-write-probe-{}", std::process::id());
+    let writable = std::fs::write(&probe, "probe")
+        .map(|_| std::fs::remove_file(&probe).is_ok())
+        .unwrap_or(false);
+    if !writable {
+        tracing::error!(
+            "Current directory is not writable; startup will fail. \
+             Use --data-dir <folder> to choose a writable location."
+        );
+    }
+    cwd
 }
 
 pub fn resolve_db_path() -> PathBuf {
@@ -55,12 +68,49 @@ pub fn resolve_db_path() -> PathBuf {
     }
     // 2. Backward compatibility: a database next to the working directory
     // (written by older builds) keeps being used instead of starting fresh.
-    // This depends on the working directory, so the choice is logged.
+    // This depends on the working directory, so the choice is a warning:
+    // launching from another folder silently opens another database and
+    // the history looks like it vanished.
     let adjacent = PathBuf::from("clipboard_history_v6.db");
     if adjacent.exists() {
-        tracing::info!("Using adjacent database: {:?}", adjacent);
+        tracing::warn!(
+            "Using adjacent database {:?} instead of the canonical one. \
+             Move it next to {:?} or pass --data-dir <folder> to keep one database.",
+            adjacent,
+            canonical
+        );
         return adjacent;
     }
     tracing::info!("Creating canonical database: {:?}", canonical);
     canonical
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_dir_override_parses_flag_and_value() {
+        let argv = vec![
+            "smartclipboard".to_string(),
+            "--data-dir".to_string(),
+            "D:\\data".to_string(),
+        ];
+        assert_eq!(data_dir_override(&argv), Some(PathBuf::from("D:\\data")));
+        let missing_value = vec!["smartclipboard".to_string(), "--data-dir".to_string()];
+        assert_eq!(data_dir_override(&missing_value), None);
+        let absent = vec!["smartclipboard".to_string()];
+        assert_eq!(data_dir_override(&absent), None);
+    }
+
+    #[test]
+    fn db_path_env_override_wins_over_everything() {
+        let dir = std::env::temp_dir().join(format!("sc-db-override-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).ok();
+        let custom = dir.join("custom.db");
+        std::env::set_var("SMARTCLIPBOARD_DB_PATH", &custom);
+        assert_eq!(resolve_db_path(), custom);
+        std::env::remove_var("SMARTCLIPBOARD_DB_PATH");
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
