@@ -12,7 +12,7 @@ Root Cargo workspace; build output is in `target/`.
 - `docs/` — `NATIVE_PARITY_MATRIX.md` (parity tracker), `gpui-ui-stack-design.md`
   (why and how the UI moved from Tauri to GPUI)
 - `PRODUCT.md`, `DESIGN.md` — product truth and design system for UI work
-- `PROJECT_AUDIT.md` — 기능·런타임 안정성 감사 보고서(6차 2026-12-30 작성, 5건 지적·공백·문서 불일치 수정 반영)
+- `PROJECT_AUDIT.md` — 기능·런타임 안정성 감사 보고서(6차 2026-12-30 작성 + 7차 2027-01-01 구조 분할 addendum, 링크 정정)
 - `legacy/` is untracked local leftover (retired Python edition), not a build input; ignore it.
 
 `claude.md` and `.gemini/GEMINI.md` are short pointers now; this file is the
@@ -23,7 +23,7 @@ authoritative agent guide. The native edition is the only development surface.
 - Single `Mutex<Connection>` in `database/connection.rs`; all DB access goes
   through `with_conn`. Never hold the guard across clipboard I/O.
 - Manual `BEGIN IMMEDIATE`/`COMMIT` must always pair with `ROLLBACK` on error
-  (see `vault/manager.rs`, `import_export/mod.rs` for the IIFE pattern).
+  (see `vault/manager/password.rs`, `import_export/import_json.rs` for the IIFE pattern).
 - Every internal clipboard write must use the shared `AppState.write_guard`
   and mark **after** writing with the real sequence number.
 - No `.unwrap()` on untrusted/stored data in Vault/DB paths — return `AppError`.
@@ -31,20 +31,24 @@ authoritative agent guide. The native edition is the only development surface.
 - Import paths: dual-format read (`items`/`history`), collection remap by name,
   FILE signature rebuild, pre-import backup attempt, single transaction.
 - Files use CRLF line endings; run `rustfmt --edition 2021` on touched files.
+- Split a module by moving code into `<name>/` with a `mod.rs` facade that
+  re-exports the old public paths; method bodies move verbatim, no caller changes.
 
-- Logic shared by UI entry points lives in `services.rs`; background changes
+- Logic shared by UI entry points lives in `services/` (one file per concern:
+  `state`, `capture`, `settings`, `palette`, `secrets`, `title`); background changes
   reach the UI as `AppEvent`s. Copying (text and images) goes through
   `paste::copy_item`.
 
 ## Desktop UI conventions
 
-- `shell.rs` owns hotkeys, tray and windows and handles every `Command`;
-  `main_window.rs` + `main_window/preview.rs`, `mini.rs`, `trash.rs`,
-  `transform.rs`, `vault.rs` are the views; `widgets.rs`, `theme.rs` and
+- `shell/` owns hotkeys, tray and windows and handles every `Command`;
+  `main_window/` (`state`, `window`, `actions`, `topbar`, `sidebar`,
+  `list`, `render`, `preview`), `mini/`, `trash/`, `transform.rs`,
+  `vault/` are the views; `widgets.rs`, `theme.rs` and
   `format.rs` are shared.
 - Never call `ShowWindow`/`SetForegroundWindow`-style functions inside a GPUI
   update: they dispatch messages re-entrantly and GPUI drops them. Use
-  `native_call` in `mini.rs`, or call from an async context.
+  `native_call` in `mini/` (`mod.rs`), or call from an async context.
 - Database, file and network work runs through `jobs::run`, not on the UI thread.
   Notes and settings go through `Saver`, which writes them in order; `jobs::run`,
   export and quitting flush it first. Edits use `jobs::edit`, which tells every

@@ -25,9 +25,9 @@
 
 목적은 Windows에서 복사한 모든 것을 자동 저장하고 다시 찾아 쓰는 것이다. 두 사용 장면이 비중이 같다. 작업 중 붙여넣기(미니 창 `Alt+V`, 최근 항목 `Ctrl+Shift+Z`)와 보관·정리(메인 창의 검색·컬렉션·메모·북마크·고정)다.
 
-구조는 단순하다. [core](crates/core/src/lib.rs)가 UI 독립 로직(DB, 클립보드 파이프라인, 붙여넣기, 보관함, 가져오기·내보내기, 업데이터, 경로, 서비스)을 제공하고, [desktop](crates/desktop/src/main.rs)이 GPUI 셸(단축키·트레이·창), 메인·미니·휴지통·변환·보관함 뷰, 백그라운드 작업(`jobs`), 순차 저장(`Saver`)을 담당한다. UI 간 공유 로직은 [services.rs](crates/core/src/services.rs)에 있고 백그라운드 변화는 `AppEvent`로 전달된다. 복사(텍스트·이미지)는 [paste::copy_item](crates/core/src/paste/mod.rs)을 통한다.
+구조는 단순하다. [core](crates/core/src/lib.rs)가 UI 독립 로직(DB, 클립보드 파이프라인, 붙여넣기, 보관함, 가져오기·내보내기, 업데이터, 경로, 서비스)을 제공하고, [desktop](crates/desktop/src/main.rs)이 GPUI 셸(단축키·트레이·창), 메인·미니·휴지통·변환·보관함 뷰, 백그라운드 작업(`jobs`), 순차 저장(`Saver`)을 담당한다. UI 간 공유 로직은 [services/](crates/core/src/services/mod.rs)에 있고 백그라운드 변화는 `AppEvent`로 전달된다. 복사(텍스트·이미지)는 [paste::copy_item](crates/core/src/paste/mod.rs)을 통한다.
 
-실행 흐름은 [main.rs](crates/desktop/src/main.rs)에서 시작한다. 단일 인스턴스를 확보하고 DB 경로를 해석한 뒤 [open_app_state](crates/core/src/services.rs)로 DB를 열고 GPUI 앱을 부팅한다. 읽기 전용 폴백 시에는 캡처를 시작하지 않고 알림을 남긴다([shell.rs](crates/desktop/src/shell.rs)). 클립보드 캡처는 메시지 전용 창(`WM_CLIPBOARDUPDATE`) 리스너가 이벤트를 합치고, 워커 스레드가 [ClipboardPipeline::process_event](crates/core/src/clipboard/pipeline.rs)를 돌려 FILE → 이미지 → 텍스트 순으로 읽어 DB에 저장한다. 내부 쓰기(복사·팔레트·보관함 공개·최근 붙여넣기)는 공유 [InternalWriteGuard](crates/core/src/clipboard/internal_guard.rs)에 표시한 뒤 기록하므로 파이프라인이 자신의 메아리를 건너뛴다.
+실행 흐름은 [main.rs](crates/desktop/src/main.rs)에서 시작한다. 단일 인스턴스를 확보하고 DB 경로를 해석한 뒤 [open_app_state](crates/core/src/services/state.rs)로 DB를 열고 GPUI 앱을 부팅한다. 읽기 전용 폴백 시에는 캡처를 시작하지 않고 알림을 남긴다([shell/](crates/desktop/src/shell/mod.rs)). 클립보드 캡처는 메시지 전용 창(`WM_CLIPBOARDUPDATE`) 리스너가 이벤트를 합치고, 워커 스레드가 [ClipboardPipeline::process_event](crates/core/src/clipboard/pipeline.rs)를 돌려 FILE → 이미지 → 텍스트 순으로 읽어 DB에 저장한다. 내부 쓰기(복사·팔레트·보관함 공개·최근 붙여넣기)는 공유 [InternalWriteGuard](crates/core/src/clipboard/internal_guard.rs)에 표시한 뒤 기록하므로 파이프라인이 자신의 메아리를 건너뛴다.
 
 저장 방식은 단일 `Mutex<Connection>` SQLite(`clipboard_history_v6.db`, WAL, FTS5)이며 대부분 접근이 `with_conn`을 통한다. 쓰기 단위는 `with_write`(`BEGIN IMMEDIATE`/`COMMIT`, 실패 시 롤백)다. 보안 보관함은 PBKDF2-HMAC-SHA256 480,000회 + Fernet(AES-128-CBC, OS CSPRNG IV)이며 마스터 비밀번호 변경은 단일 트랜잭션으로 재암호화한다. 가져오기 전 파일 복사 백업(WAL 체크포인트 후 사이드카 포함), 휴지통 7일 만료, `max_history`(기본 500, 고정 제외)와 `max_images`(기본 20, 고정 제외) 상한이 retention을 이룬다.
 
@@ -50,10 +50,10 @@
 ### [ISSUE-010] DB 초기화에 실패하면 `expect` 패닉으로 조용히 죽는다 (수정 완료)
 
 - 상태: `main.rs`의 `expect`를 제거하고 실패 사유·DB 경로·조치(`--data-dir`)를 `eprintln`으로 안내한 뒤 종료 코드 1로 끝낸다. `open_app_state` 실패 경로 회귀 테스트를 추가했다.
-- 위치: [main.rs:48](crates/desktop/src/main.rs) (`services::open_app_state(&db_path).expect(...)`)
+- 위치: [main.rs:50](crates/desktop/src/main.rs) (`services::open_app_state(&db_path).expect(...)`)
 - 심각도 및 우선순위: Low / 수정 우선순위 2위
 - 신뢰도: Confirmed
-- 문제 및 발생 조건: `open_app_state`는 RW 열기 실패 시 RO 폴백을 시도하고, RO마저 실패하면 `Err`를 낸다([services.rs:36-48](crates/core/src/services.rs)). `main`은 그 `Err`에 `expect`를 걸어 패닉한다. 손상·권한·잠금 DB, 존재하지 않는 경로+RO 폴백 불가 조합에서 부팅 즉시 크래시가 난다.
+- 문제 및 발생 조건: `open_app_state`는 RW 열기 실패 시 RO 폴백을 시도하고, RO마저 실패하면 `Err`를 낸다([state.rs:15-25](crates/core/src/services/state.rs)). `main`은 그 `Err`에 `expect`를 걸어 패닉한다. 손상·권한·잠금 DB, 존재하지 않는 경로+RO 폴백 불가 조합에서 부팅 즉시 크래시가 난다.
 - 실제 영향: 사용자에게 사유·복구 안내(DB 경로, 백업 위치, 읽기 전용 여부)가 전달되지 않는다. 종료 코드·로그 외에는 남지 않으므로 일반 사용자가 자가 진단하기 어렵다. 데이터 파괴 자체는 없다.
 - 코드·테스트 근거: `main` 48행 본문과 `open_app_state`의 이중 시도 구조를 직접 확인했다. DB 실패 경로의 데스크톱 회귀 테스트는 없다.
 - 반증 검토 및 보호 장치: 평시에는 RW 열기가 성공하므로 발동하지 않는다. RO 폴백이 먼저 타진되므로 읽기 전용 상황 자체는 별도 처리된다. 패닉은 중복 실행·오염 실행을 막는다는 점에서는 안전 쪽이다.
@@ -64,7 +64,7 @@
 ### [ISSUE-011] 보관함 비밀번호 길이 검사가 코어(바이트)와 UI·문서(문자)로 갈린다 (수정 완료)
 
 - 상태: 코어 `set_master_password`·`change_master_password`를 문자 기준(`chars().count() < 8`)으로 통일했다. 한글 경계 회귀 테스트를 추가했다.
-- 위치: [manager.rs:71](crates/core/src/vault/manager.rs) (`set_master_password`), [manager.rs:176](crates/core/src/vault/manager.rs) (`change_master_password`), [vault.rs:141](crates/desktop/src/vault.rs) (`unlock`), [vault.rs:333-334](crates/desktop/src/vault.rs) (`change_password`)
+- 위치: [password.rs:21](crates/core/src/vault/manager/password.rs) (`set_master_password`), [password.rs:128](crates/core/src/vault/manager/password.rs) (`change_master_password`), [auth.rs:6](crates/desktop/src/vault/auth.rs) (`unlock`), [auth.rs:98](crates/desktop/src/vault/auth.rs) (`change_password`)
 - 심각도 및 우선순위: Low / 수정 우선순위 1위
 - 신뢰도: Confirmed
 - 문제 및 발생 조건: 코어는 `password.len() < 8`(바이트)로 검사하고, 데스크톱은 `chars().count() < 8`(문자)로 검사한다. 문서는 "8자 이상"을 약속한다([README.md:71-73](README.md)). 한글 4자(약 12바이트)는 코어 기준을 통과하지만 문서·UI 정책(8자)에는 한참 못 미친다. 반대로 한글 3자(약 9바이트)는 코어는 통과, UI는 차단이라 계층 간 판정이 엇갈린다.
@@ -78,7 +78,7 @@
 ### [ISSUE-012] 내보내기에 상한·스트리밍이 없어 큰 DB에서 메모리가 부푼다 (수정 완료)
 
 - 상태: 가져오기와 같은 100MB 상한(`MAX_EXPORT_BYTES`)을 두고 SQL 추정치로 블롭 적재 전 거부, 완성 텍스트 길이로 2차 검증한다(JSON·CSV·Markdown 공통). 추정치≥실제 출력 회귀 테스트를 추가했다.
-- 위치: [import_export/mod.rs:44-81](crates/core/src/import_export/mod.rs) (`export_to_json`), [history_reader.rs:51-86](crates/core/src/database/history_reader.rs) (`list_history_all`), [main_window.rs:583-619](crates/desktop/src/main_window.rs) (`export`)
+- 위치: [export_json.rs:10-53](crates/core/src/import_export/export_json.rs) (`export_to_json`), [history_reader.rs:51-86](crates/core/src/database/history_reader.rs) (`list_history_all`), [actions.rs:165-201](crates/desktop/src/main_window/actions.rs) (`export`)
 - 심각도 및 우선순위: Low / 수정 우선순위 3위
 - 신뢰도: Confirmed
 - 문제 및 발생 조건: 내보내기는 전체 목록을 가져온 뒤 건마다 상세 조회(N+1)를 돌리고 단일 `String`으로 직렬화한다. 가져오기에는 100MB 사전 차단([ISSUE-004]/[ISSUE-007] 수정)이 있으나 내보내기에는 파일·메모리 상한, 청크·스트리밍이 없다. `max_history` 500 × 캡처 1MiB 상한 조합의 최악치는 수백 MB 문자열이 될 수 있다.
@@ -106,11 +106,11 @@
 ### [ISSUE-014] 비밀번호 변경 스냅숏과 쓰기 사이 동시 추가는 구 키로 남는다 (수정 완료)
 
 - 상태: `VaultManager`에 변경 뮤텍스(`rotation`)를 두고 비밀번호 변경 전체 구간과 보관함 읽기·쓰기(`add`·`get`·`delete`)를 상호 배제한다. 동시 변경·추가 회귀 테스트를 추가했다.
-- 위치: [manager.rs:196-261](crates/core/src/vault/manager.rs) (`change_master_password`)
+- 위치: [password.rs:128-233](crates/core/src/vault/manager/password.rs) (`change_master_password`)
 - 심각도 및 우선순위: Low / 수정 우선순위 5위
 - 신뢰도: Likely
 - 문제 및 발생 조건: 변경은 (1) 전수 복호화 스냅숏(`with_conn` 1회, 해제), (2) 새 솔트·키 생성, (3) 재암호화 일괄 쓰기(`with_conn` 1회, 수동 `BEGIN IMMEDIATE`/`COMMIT`) 순이다. (1)과 (3) 사이에 `Mutex`가 풀리므로, 그 틈에 `add_secret`이 들어오면 새 행은 구 키로 암호화된 채로 남고, 이어지는 솔트 교체 뒤에는 새 키로 복호화되지 않는다.
-- 실제 영향: 해당 행 1건의 복호화 실패(데이터 접근 불가). 트랜잭션 자체는 롤백되나, 끼어든 행은 트랜잭션 범위에 없어 보호받지 못한다. UI에서는 `busy` 플래그가 같은 대화상자 내 동시 실행을 막아([vault.rs:137](crates/desktop/src/vault.rs), [vault.rs:249](crates/desktop/src/vault.rs), [vault.rs:328](crates/desktop/src/vault.rs)) 현실 노출은 좁다. 코어 API를 직접 두 스레드에서 두드리면 재현 가능한 구조라 Likely로 둔다.
+- 실제 영향: 해당 행 1건의 복호화 실패(데이터 접근 불가). 트랜잭션 자체는 롤백되나, 끼어든 행은 트랜잭션 범위에 없어 보호받지 못한다. UI에서는 `busy` 플래그가 같은 대화상자 내 동시 실행을 막아([auth.rs:15](crates/desktop/src/vault/auth.rs), [items.rs:34](crates/desktop/src/vault/items.rs), [auth.rs:114](crates/desktop/src/vault/auth.rs)) 현실 노출은 좁다. 코어 API를 직접 두 스레드에서 두드리면 재현 가능한 구조라 Likely로 둔다.
 - 코드·테스트 근거: 스냅숏 조회와 쓰기 트랜잭션이 서로 다른 `with_conn` 호출임을 직접 확인했다. 기존 변경 테스트는 단일 스레드·정상·손상 행만 다룬다. 동시성 재현은 수행하지 않았다.
 - 반증 검토 및 보호 장치: UI `busy`가 추가·삭제·변경을 같은 화면에서 직렬화하므로 실사용 충돌은 사실상 닫혀 있다. 손상 행이 있으면 변경 전체가 실패하도록(버림 대신 실패) 되어 있어 무결성 방향은 맞다.
 - 호출 관계 및 영향 범위: 보관함 설정·변경·추가 경로. `secure_vault` 전수에 닿는다.
@@ -122,14 +122,14 @@
 확인된 공백(코드상 근거 있음, 별도 재현 불필요):
 
 - 복사 규칙의 잘못된 정규식은 경고를 남기고 건너뛴다([copy_rules.rs:21-34](crates/core/src/clipboard/copy_rules.rs)). 규칙 관리 UI가 없어 레거시에서 넘어온 깨진 규칙은 사용자가 알기 어렵다. 데이터 파괴는 없으나 자동화 "무응답"의 원인 추적이 어렵다. 6차 후속에서 `tracing::warn` 진단 로그를 추가했다.
-- `soft_delete_all`은 휴지통 상한과 함께 옮긴다([history_writer.rs:417-428](crates/core/src/database/history_writer.rs), 상한 5000). 7일 purge가 1차 bound, 상한이 pathological 반복의 안전밸브다. 6차 후속에서 상한을 추가했다.
-- FTS 결과가 0건이면 LIKE로 한 번 더 조회한다([search_reader.rs:131-136](crates/core/src/database/search_reader.rs)). 정확성은 같으나 매칭 없는 검색마다 쿼리가 2배다. 경미한 비효율이며 영향은 미미하다. 폴백 자체가 보호 장치이므로 유지한다.
-- `deleted_at`마저 없는 휴지통 행은 여전히 영원히 남는다. 구버전 결손의 극단 케이스라 규모는 작다. 근거 없이 지우는 대신 진단 카운트 로그만 남긴다(6차 후속, [history_writer.rs](crates/core/src/database/history_writer.rs) `purge_expired_trash`).
-- 팔레트 `replace` 효과는 타임스탬프를 올리지 않는다([history_writer.rs:215-229](crates/core/src/database/history_writer.rs), 호출 [services.rs:120-124](crates/core/src/services.rs)). `add_item` 중복 병합은 타임스탬프를 갱신하므로 두 "같은 내용 갱신" 경로의 정렬 동작이 다르다. 문서가 "같은 항목에 반영"을 약속하므로 결함으로 단정하지 않고 공백으로 둔다. 6차 후속에서 "제자리 수정" 정책을 주석과 회귀 테스트로 고정했다.
+- `soft_delete_all`은 휴지통 상한과 함께 옮긴다([trash.rs:97-114](crates/core/src/database/history_writer/trash.rs), 상한 5000). 7일 purge가 1차 bound, 상한이 pathological 반복의 안전밸브다. 6차 후속에서 상한을 추가했다.
+- FTS 결과가 0건이면 LIKE로 한 번 더 조회한다([search_reader.rs:131-138](crates/core/src/database/search_reader.rs)). 정확성은 같으나 매칭 없는 검색마다 쿼리가 2배다. 경미한 비효율이며 영향은 미미하다. 폴백 자체가 보호 장치이므로 유지한다.
+- `deleted_at`마저 없는 휴지통 행은 여전히 영원히 남는다. 구버전 결손의 극단 케이스라 규모는 작다. 근거 없이 지우는 대신 진단 카운트 로그만 남긴다(6차 후속, [trash.rs](crates/core/src/database/history_writer/trash.rs) `purge_expired_trash`).
+- 팔레트 `replace` 효과는 타임스탬프를 올리지 않는다([items.rs:199-222](crates/core/src/database/history_writer/items.rs), 호출 [palette.rs:28-31](crates/core/src/services/palette.rs)). `add_item` 중복 병합은 타임스탬프를 갱신하므로 두 "같은 내용 갱신" 경로의 정렬 동작이 다르다. 문서가 "같은 항목에 반영"을 약속하므로 결함으로 단정하지 않고 공백으로 둔다. 6차 후속에서 "제자리 수정" 정책을 주석과 회귀 테스트로 고정했다.
 
 가능성 높은 공백(코드 근거 있음, 발동 조건이 좁음):
 
-- `TitleFetcher`의 DNS 재바인딩(검사 시점과 사용 시점 사이 변경) 잔류 위험은 코드 주석이 인정한다([fetch_title.rs:156-157](crates/core/src/clipboard/fetch_title.rs)). `ureq` 오류는 값으로 반환되므로 관측된 사례는 없고, 재현 수단이 없어 가설로 둔다.
+- `TitleFetcher`의 DNS 재바인딩(검사 시점과 사용 시점 사이 변경) 잔류 위험은 코드 주석이 인정한다([ssrf.rs:113-115](crates/core/src/clipboard/fetch_title/ssrf.rs)). `ureq` 오류는 값으로 반환되므로 관측된 사례는 없고, 재현 수단이 없어 가설로 둔다.
 - `InternalWriteGuard`는 같은 내용을 3초 안에 다시 복사하면 내부 메아리로 오인해 건너뛸 수 있다(TTL 3초·용량 8개의 의도된 트레이드오프, [internal_guard.rs:5-9](crates/core/src/clipboard/internal_guard.rs)). 재현은 실클립보드가 필요해 가설로 둔다.
 
 검증 필요 가설(결함으로 분류하지 않음):
@@ -186,3 +186,25 @@
 1. [ISSUE-011] 보관함 비밀번호 문자 기준 통일 — 문서 약속과 코어 계약이 어긋난 유일한 보안 정책 지점이라서.
 2. [ISSUE-010] DB 초기화 실패 안내 종료 — 부팅 크래시는 복구 안내 부재와 직결되므로.
 3. [ISSUE-012] 내보내기 상한 — 가져오기 비대칭을 해소하는 저비용 안정화라서.
+
+## 10. Addendum — 7차 구조 분할 (2027-01-01)
+
+13개 거대 파일을 책임 단위로 폴더 분할했다(SOLID/SRP). 로직 변경 없이 verbatim 이동이며, 기존 공개 경로는 각 `mod.rs` 재노출로 유지돼 호출부 변경이 없다. 본문 §§2–5의 파일 링크는 분할 후 경로·줄번호로 정정했다.
+
+| 분할 전 | 분할 후 |
+|---|---|
+| `core/services.rs` | `core/services/` (state, capture, settings, palette, secrets, title, internal) |
+| `core/paste/mod.rs` | `core/paste/` (key, copy, flows) |
+| `core/import_export/mod.rs` | `core/import_export/` (types, limits, backup, normalize, import_shared, import_json/csv, export_json/csv/markdown) |
+| `core/clipboard/fetch_title.rs` | `core/clipboard/fetch_title/` (constants, extract, ssrf, http, html, cache, fetcher) |
+| `core/clipboard/win32.rs` | `core/clipboard/win32/` (bindings, text, dib, files, listener) |
+| `core/updater/installer.rs` | `core/updater/installer/` (constants, types, hash, env, smoke, stage, apply, result, cli) |
+| `core/database/history_writer.rs` | `core/database/history_writer/` (helpers, items, flags, trash, limits, titles) |
+| `core/vault/manager.rs` | `core/vault/manager/` (types, password, secrets) |
+| `desktop/main_window.rs` | `desktop/main_window/` (state, window, actions, topbar, sidebar, list, render, preview) |
+| `desktop/vault.rs` | `desktop/vault/` (state, auth, items, render) |
+| `desktop/trash.rs` | `desktop/trash/` (state, actions, render) |
+| `desktop/mini.rs` | `desktop/mini/` (window, state, render) |
+| `desktop/shell.rs` | `desktop/shell/` (state, hotkeys, tray) |
+
+검증은 `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` 전체로 수행했고 모두 통과했다. Clippy 지적 2건(`paste` 모듈명 중복, 미사용 import)은 분할 과정에서 수정했다. 테스트 결과: lib 21, `audit_regression` 4, `benchmark` 1, `catalog_and_palette` 3, `clipboard_pipeline` 5, `db_read_parity` 5, `db_write_parity` 15, `fetch_title` 12, `file_image` 2 통과·1 무시(실클립보드), `import_export` 9, `recovery_stability` 15, `updater` 21, `vault_interop` 5, `vault_lifecycle` 8, desktop 12(이관된 `import_file` 테스트 포함), 독테스트 0. §6 6차 기록의 구 카운트(lib 16 등)는 당시 측정치로 유지한다.

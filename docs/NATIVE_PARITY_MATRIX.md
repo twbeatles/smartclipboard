@@ -37,14 +37,14 @@
 ### 2.1 클립보드 수집 및 파이프라인
 | 기능 | Python 소스 위치 | Native 소스 위치 | Parity 상태 | 테스트 검증 |
 |---|---|---|:---:|---|
-| **텍스트 수집** | `features/clipboard/pipeline.py` | `clipboard/win32.rs`, `clipboard/pipeline.rs` | **100%** | `test_text_classifier_parity` |
-| **Win32 OS 리스너** | `features/clipboard/controller.py` | `clipboard/win32.rs` (`WM_CLIPBOARDUPDATE`) | **100%** | `test_internal_write_guard` |
+| **텍스트 수집** | `features/clipboard/pipeline.py` | `clipboard/win32/` (text), `clipboard/pipeline.rs` | **100%** | `test_text_classifier_parity` |
+| **Win32 OS 리스너** | `features/clipboard/controller.py` | `clipboard/win32/` (listener, `WM_CLIPBOARDUPDATE`) | **100%** | `test_internal_write_guard` |
 | **내부 복사 가드** | `ui/clipboard_guard.py` | `clipboard/internal_guard.rs` | **100%** | `test_internal_write_guard` |
 | **파일 경로 수집** | `core/file_paths.py` | `clipboard/file_reader.rs`, `database/file_paths.rs` | **100%** | `test_file_signature_and_normalize_parity` |
 | **이미지 DIB 수집** | `features/clipboard/pipeline.py` | `clipboard/image_reader.rs` (PNG 변환) | **100%** | `test_dib_to_png_conversion` |
 | **복사 규칙 엔진** | `core/db_parts/automation/rules.py` | `clipboard/copy_rules.rs` | **100%** | `test_copy_rules_engine` |
 | **텍스트 자동 분류** | `core/actions.py` | `clipboard/classifier.rs` | **100%** | `test_text_classifier_parity` |
-| **Paste Last** | `features/clipboard/services.py` | `paste/mod.rs` (`SendInput` Ctrl+V) | **100%** | `paste_last_command` IPC |
+| **Paste Last** | `features/clipboard/services.py` | `paste/` (key `SendInput` Ctrl+V, flows) | **100%** | `paste_last_command` IPC |
 
 ### 2.2 데이터베이스 및 저장소
 | 기능 | Python 소스 위치 | Native 소스 위치 | Parity 상태 | 테스트 검증 |
@@ -52,10 +52,10 @@
 | **스키마 호환성** | `core/database.py` (v6) | `database/connection.rs` | **100%** | `test_history_list_ordering_and_fields` |
 | **히스토리 조회** | `core/db_parts/history/queries.py`| `database/history_reader.rs` | **100%** | `test_history_list_ordering_and_fields` |
 | **FTS5 전문 검색** | `core/db_parts/search/` | `database/search_reader.rs` | **100%** | `test_fts5_search_korean_and_english` |
-| **항목 추가 및 중복 병합**| `core/db_parts/history/write.py` | `database/history_writer.rs` | **100%** | `test_text_add_and_deduplication`, `test_file_add_and_signature_deduplication` |
-| **텍스트 수정 및 병합** | `core/db_parts/history/write.py` | `database/history_writer.rs` | **100%** | `test_replace_text_or_merge` |
-| **고정 / 북마크 / 사용횟수** | `core/db_parts/history/metadata.py`| `database/history_writer.rs` | **100%** | `test_type_and_bookmark_filters` |
-| **휴지통 (Soft Delete)** | `core/db_parts/retention/trash.py`| `database/history_writer.rs` | **100%** | `test_soft_delete_and_restore` |
+| **항목 추가 및 중복 병합**| `core/db_parts/history/write.py` | `database/history_writer/` (items) | **100%** | `test_text_add_and_deduplication`, `test_file_add_and_signature_deduplication` |
+| **텍스트 수정 및 병합** | `core/db_parts/history/write.py` | `database/history_writer/` (items) | **100%** | `test_replace_text_or_merge` |
+| **고정 / 북마크 / 사용횟수** | `core/db_parts/history/metadata.py`| `database/history_writer/` (flags) | **100%** | `test_type_and_bookmark_filters` |
+| **휴지통 (Soft Delete)** | `core/db_parts/retention/trash.py`| `database/history_writer/` (trash) | **100%** | `test_soft_delete_and_restore` |
 | **컬렉션 & 스니펫 CRUD**| `core/db_parts/catalog/` | `database/catalog_writer.rs` | **100%** | `test_collection_crud_and_cascade_null`, `test_snippet_crud` |
 
 ### 2.3 보안 및 Vault
@@ -63,15 +63,15 @@
 |---|---|---|:---:|---|
 | **PBKDF2-HMAC-SHA256** | `features/vault/crypto.py` | `vault/fernet.rs` | **100%** | `test_pbkdf2_key_derivation_parity` |
 | **Fernet 암복호화** | `cryptography.fernet.Fernet` | `vault/fernet.rs` | **100%** | `test_python_encrypted_samples_decrypt_in_rust` |
-| **마스터 비밀번호 설정/검증**| `features/vault/service.py` | `vault/manager.rs` | **100%** | `test_vault_setup_and_unlock` |
-| **원자적 비밀번호 변경** | `features/vault/service.py` | `vault/manager.rs` | **100%** | `test_vault_change_password_and_reencryption` |
+| **마스터 비밀번호 설정/검증**| `features/vault/service.py` | `vault/manager/` (password) | **100%** | `test_vault_setup_and_unlock` |
+| **원자적 비밀번호 변경** | `features/vault/service.py` | `vault/manager/` (password) | **100%** | `test_vault_change_password_and_reencryption` |
 
 ### 2.4 유틸리티 & 마이그레이션
 | 기능 | Python 소스 위치 | Native 소스 위치 | Parity 상태 | 테스트 검증 |
 |---|---|---|:---:|---|
 | **Action Palette 엔진** | `core/action_palette/` | `action_palette/mod.rs` | **100%** | `test_action_palette_execution` |
-| **JSON Export / Import** | `features/import_export/json_codec.py`| `import_export/mod.rs` | **100%** | `test_json_export_and_import_roundtrip` |
-| **CSV Export** | `features/import_export/csv_codec.py`| `import_export/mod.rs` | **100%** | `test_csv_export` |
+| **JSON Export / Import** | `features/import_export/json_codec.py`| `import_export/` (export_json, import_json) | **100%** | `test_json_export_and_import_roundtrip` |
+| **CSV Export** | `features/import_export/csv_codec.py`| `import_export/` (export_csv, import_csv) | **100%** | `test_csv_export` |
 | **데이터 디렉터리 리졸버** | `core/app_paths.py` | `paths/mod.rs` | **100%** | `test_paths_resolution` |
 
 ---
@@ -129,7 +129,7 @@
 |---|---|---|
 | fmt 미준수 8파일 | ✅ 수정 | `cargo fmt --all`, CI `fmt --check` 게이트 추가 |
 | CF_HDROP 고정 버퍼 | ✅ 수정 | 2-pass 조회 + 32k 상한 + TOCTOU 클램프 (`file_reader.rs`) |
-| NUL 무제한 스캔 | ✅ 수정 | `GlobalSize` 바운드 + `utf16_nul_len` 단위 테스트 4건 (`win32.rs`) |
+| NUL 무제한 스캔 | ✅ 수정 | `GlobalSize` 바운드 + `utf16_nul_len` 단위 테스트 4건 (`clipboard/win32/bindings.rs`) |
 | CI audit 게이트 | ✅ 수정 | `cargo-audit` 설치 + `cargo audit` 잡 추가 |
 | audit 경고 7건 | ⏳ 업스트림 대기 | Tauri 경유 transitive, 제거 경로 없음 |
 | 테스트 79건 | ✅ 통과 | 신규 4건 포함 전 스위트 그린 |
@@ -148,7 +148,7 @@
 | 창/트레이 | 메인 창 닫기 = 트레이 숨김, 트레이 좌클릭 복원, 미니 창 blur 시 숨김, 설정 메뉴는 `open_settings` 이벤트 |
 | 팔레트 | 액션별 `effect`(`replace`/`copy`/`view`): SHA-256은 클립보드만, 통계는 표시만 |
 | 보안 보관함 | 다이얼로그를 닫으면 백엔드도 잠금 |
-| 업데이터 보완 | 실행 중 exe 덮어쓰기(WinError 5) 대신 rename 2단계 교체. 낡은 백업 덮어쓰기, 중단 시 백업 복구, 헬퍼·`--smoke`·재기동 자식 부트로더 환경변수 제거. 레거시(`update_installer.py`)·네이티브(`updater/installer.rs`) 동일 적용 + 회귀 테스트 |
+| 업데이터 보완 | 실행 중 exe 덮어쓰기(WinError 5) 대신 rename 2단계 교체. 낡은 백업 덮어쓰기, 중단 시 백업 복구, 헬퍼·`--smoke`·재기동 자식 부트로더 환경변수 제거. 레거시(`update_installer.py`)·네이티브(`updater/installer/`) 동일 적용 + 회귀 테스트 |
 | 검증 | `cargo clippy`·`cargo test` 전 스위트 통과(신규 `test_set_collection_assign_and_detach` 포함), `npm run build` 통과 |
 
 미검증: 실제 Tauri 앱에서의 미니 창 붙여넣기·트레이·창 닫기 동작은 수동 확인 필요.
